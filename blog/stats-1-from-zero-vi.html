@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thống kê từ con số không · Nguyen Manh Son</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}],strict:'ignore'})"></script>
+<link rel="stylesheet" href="../assets/site.css">
+<script defer src="../assets/post.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Son<span>NM</span></a>
+    <nav class="site" aria-label="Main">
+      <a href="../index.html">Home</a><a href="../publications.html">Publications</a><a href="../talks.html">Talks</a><a href="../open-source.html">Projects</a><a href="../blog.html" aria-current="page">Blog</a><a href="../cv.html">CV</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <header class="post-head">
+    <p class="kicker">Thống kê cho khoa học sự sống · Phần 1/3</p>
+    <h1>Thống kê từ con số không</h1>
+    <p class="subtitle">Các loại dữ liệu, giá trị trung tâm và độ phân tán, đường cong chuẩn, xác suất, và điều một mẫu cho biết về quần thể</p>
+    <div class="meta"><span>Tháng 12, 2026</span><span>16 phút đọc</span><span>Trình độ: không cần kiến thức nền</span><a class="lang" href="stats-1-from-zero.html" hreflang="en" lang="en">Read in English</a></div>
+    <nav class="series" aria-label="Loạt bài">
+      <p class="lab">Thống kê cho sinh viên dược và sinh học · 3 buổi</p>
+      <ol><li><span class="cur" aria-current="page"><b>Phần 1</b>Thống kê từ con số không</span></li><li><a href="stats-2-experiments-and-tests-vi.html"><b>Phần 2</b>Thiết kế thí nghiệm và chọn phép kiểm định</a></li><li><a href="stats-3-anova-vi.html"><b>Phần 3</b>ANOVA và các phương pháp liên quan</a></li></ol>
+    </nav>
+  </header>
+
+  <div class="doc">
+    <nav class="toc" aria-label="Mục lục">
+      <details>
+        <summary>Mục lục</summary>
+        <ol><li><a href="#why"><span class="n">01</span>Vì sao cần thống kê</a></li><li><a href="#types"><span class="n">02</span>Các loại dữ liệu</a></li><li><a href="#look"><span class="n">03</span>Nhìn dữ liệu trước</a></li><li><a href="#centre"><span class="n">04</span>Trung bình và trung vị</a></li><li><a href="#spread"><span class="n">05</span>Độ lệch chuẩn</a></li><li><a href="#normal"><span class="n">06</span>Hình dạng dữ liệu</a></li><li><a href="#probability"><span class="n">07</span>Xác suất</a></li><li><a href="#population"><span class="n">08</span>Quần thể và mẫu</a></li><li><a href="#sample"><span class="n">09</span>Sai số chuẩn, CI</a></li><li><a href="#r"><span class="n">10</span>Thực hành với R</a></li><li><a href="#terms"><span class="n">A</span>Thuật ngữ chính</a></li><li><a href="#sources"><span class="n">B</span>Nguồn tham khảo</a></li><li><a href="#plan"><span class="n">C</span>Kế hoạch giảng dạy</a></li></ol>
+      </details>
+    </nav>
+
+    <article class="post">
+      <div class="card tldr">
+        <p class="lab">Tóm tắt nhanh</p>
+        <ul>
+          <li>Sinh học luôn biến động: mười viên nén cùng một lô không nặng bằng nhau, hai bệnh nhân không đáp ứng giống nhau với cùng một thuốc. Thống kê là bộ công cụ giúp ta rút ra kết luận bất chấp sự biến động đó.</li>
+          <li>Trước khi tính bất cứ điều gì, hãy xác định loại dữ liệu mình có và nhìn vào nó. Loại dữ liệu quyết định cách tóm tắt và kiểm định nào là hợp lý.</li>
+          <li>Mô tả dữ liệu bằng một giá trị trung tâm (trung bình hoặc trung vị) và một độ phân tán (độ lệch chuẩn hoặc khoảng tứ phân vị). Với dữ liệu lệch và có giá trị ngoại lai, hãy dùng trung vị.</li>
+          <li>Câu hỏi xác suất rất dễ bị đảo ngược mà không hay biết. Một xét nghiệm đúng 95% số lần vẫn có thể sai với phần lớn những người nó báo dương tính.</li>
+          <li>Mẫu dùng để ước lượng quần thể. Sai số chuẩn và khoảng tin cậy cho biết ta có thể tin ước lượng đó đến mức nào.</li>
+        </ul>
+      </div>
+
+      <aside class="callout">
+        <p class="lab">Sau buổi học này, bạn sẽ biết cách</p>
+        <p>gọi đúng loại của bất kỳ biến nào, chọn giữa trung bình và trung vị, tự tay tính độ lệch chuẩn và CV, đọc biểu đồ hộp và quy tắc 68–95–99.7, xử lý nồng độ có phân phối lệch bằng logarit, tránh cái bẫy xác suất phổ biến nhất trong chẩn đoán, phân biệt quần thể với mẫu và nhận ra sai lệch chọn mẫu, và giải thích khoảng tin cậy 95% có nghĩa gì và không có nghĩa gì.</p>
+      </aside>
+
+      <h2 id="why"><span class="n">01</span>Vì sao sinh học cần thống kê</h2>
+      <p class="sub2">Mọi phép đo đều dao động, nên mọi kết luận đều mang tính bất định</p>
+      <p>Cân mười viên nén cùng một lô, bạn sẽ được mười con số hơi khác nhau. Đo huyết áp một bệnh nhân hai lần, hai kết quả sẽ không trùng nhau. Cho hai mươi bệnh nhân dùng cùng một thuốc, có người đỡ nhiều, có người đỡ ít, và vài người không đỡ chút nào. Không có gì trong số này là sai sót. Đó chính là cách hệ thống sống và thiết bị đo thực tế vận hành.</p>
+      <p>Thống kê là ngành học giúp rút ra kết luận trung thực từ dữ liệu có biến động. Nó trả lời ba loại câu hỏi gặp ở mọi phòng thí nghiệm và phòng khám:</p>
+      <ul>
+        <li><b>Mô tả:</b> dữ liệu của tôi trông như thế nào? (buổi này)</li>
+        <li><b>Suy luận:</b> một mẫu nhỏ cho tôi biết gì về tất cả mọi người? (buổi này và buổi sau)</li>
+        <li><b>So sánh:</b> khác biệt giữa hai hay nhiều nhóm là thật, hay có thể chỉ do ngẫu nhiên? (buổi 2 và 3)</li>
+      </ul>
+
+      <h2 id="types"><span class="n">02</span>Bạn đang có loại dữ liệu nào?</h2>
+      <p class="sub2">Loại dữ liệu quyết định mọi bước phía sau</p>
+      <p>Mỗi thông tin bạn ghi lại về một bệnh nhân, một cây hay một mẫu thử là một <b>biến</b> (variable). Biến chia thành hai nhóm lớn, mỗi nhóm có hai loại.</p>
+      <p class="cap"><b>Bảng 1.</b> Các loại biến, kèm ví dụ trong dược và sinh học.</p>
+      <div class="tbl"><table>
+        <tr><th>Nhóm</th><th>Loại</th><th>Ý nghĩa</th><th>Ví dụ</th></tr>
+        <tr><td rowspan="2"><b>Định tính (categorical)</b></td><td>Định danh (nominal)</td><td>nhãn không có thứ tự</td><td>nhóm máu, loài thực vật, nhánh điều trị</td></tr>
+        <tr><td>Thứ bậc (ordinal)</td><td>nhãn có thứ tự, nhưng khoảng cách giữa các bậc không đều</td><td>mức độ đau (không, nhẹ, vừa, nặng), giai đoạn khối u</td></tr>
+        <tr><td rowspan="2"><b>Định lượng (numerical)</b></td><td>Rời rạc (discrete)</td><td>số đếm</td><td>số khuẩn lạc trên một đĩa, số cơn co giật mỗi tháng</td></tr>
+        <tr><td>Liên tục (continuous)</td><td>số đo trên một thang liên tục</td><td>khối lượng viên nén, đường huyết, diện tích pic HPLC, IC<sub>50</sub></td></tr>
+      </table></div>
+      <p>Vì sao điều này quan trọng: bạn có thể lấy trung bình khối lượng viên nén, nhưng không thể lấy trung bình nhóm máu. Một điểm đau trung bình bằng 2.4 cũng đáng ngờ, vì khoảng cách giữa "nhẹ" và "vừa" chưa chắc bằng khoảng cách giữa "vừa" và "nặng". Ở Phần 2 bạn sẽ thấy loại dữ liệu là câu hỏi đầu tiên khi chọn kiểm định thống kê.</p>
+
+      <h2 id="look"><span class="n">03</span>Nhìn trước, tính sau</h2>
+      <p class="sub2">Một biểu đồ cho thấy điều mà một con số che khuất</p>
+      <p>Cách nhanh nhất để hiểu một bộ dữ liệu nhỏ là vẽ mỗi quan sát thành một chấm trên trục số. Hình 1 cho thấy hai bộ dữ liệu, mỗi bộ mười giá trị, sẽ được dùng trong suốt buổi học này.</p>
+      <figure>
+        <div class="fig-scroll">
+          <svg class="dg" viewBox="0 0 900 320" role="img" aria-label="Hai biểu đồ chấm. Mười khối lượng viên nén phân bố đều quanh 499.5 mg, nơi trung bình và trung vị trùng nhau. Mười ca nằm viện tập trung trong khoảng 2 đến 7 ngày, có một ca nằm 21 ngày, kéo trung bình lên 6 ngày trong khi trung vị vẫn ở 4.5.">
+<text class="tt" x="70" y="30">A. Khối lượng mười viên nén: đối xứng</text>
+<line class="e" x1="70" y1="110" x2="860" y2="110"/>
+<line class="e" x1="70" y1="110" x2="70" y2="115"/><text class="sub" x="70" y="130" text-anchor="middle">494</text>
+<line class="e" x1="141.8" y1="110" x2="141.8" y2="115"/><text class="sub" x="141.8" y="130" text-anchor="middle">495</text>
+<line class="e" x1="213.6" y1="110" x2="213.6" y2="115"/><text class="sub" x="213.6" y="130" text-anchor="middle">496</text>
+<line class="e" x1="285.5" y1="110" x2="285.5" y2="115"/><text class="sub" x="285.5" y="130" text-anchor="middle">497</text>
+<line class="e" x1="357.3" y1="110" x2="357.3" y2="115"/><text class="sub" x="357.3" y="130" text-anchor="middle">498</text>
+<line class="e" x1="429.1" y1="110" x2="429.1" y2="115"/><text class="sub" x="429.1" y="130" text-anchor="middle">499</text>
+<line class="e" x1="500.9" y1="110" x2="500.9" y2="115"/><text class="sub" x="500.9" y="130" text-anchor="middle">500</text>
+<line class="e" x1="572.7" y1="110" x2="572.7" y2="115"/><text class="sub" x="572.7" y="130" text-anchor="middle">501</text>
+<line class="e" x1="644.5" y1="110" x2="644.5" y2="115"/><text class="sub" x="644.5" y="130" text-anchor="middle">502</text>
+<line class="e" x1="716.4" y1="110" x2="716.4" y2="115"/><text class="sub" x="716.4" y="130" text-anchor="middle">503</text>
+<line class="e" x1="788.2" y1="110" x2="788.2" y2="115"/><text class="sub" x="788.2" y="130" text-anchor="middle">504</text>
+<line class="e" x1="860" y1="110" x2="860" y2="115"/><text class="sub" x="860" y="130" text-anchor="middle">505</text>
+<circle class="dot" cx="357.3" cy="100" r="6"/>
+<circle class="dot" cx="644.5" cy="100" r="6"/>
+<circle class="dot" cx="141.8" cy="100" r="6"/>
+<circle class="dot" cx="572.7" cy="100" r="6"/>
+<circle class="dot" cx="429.1" cy="100" r="6"/>
+<circle class="dot" cx="716.4" cy="100" r="6"/>
+<circle class="dot" cx="285.5" cy="100" r="6"/>
+<circle class="dot" cx="500.9" cy="100" r="6"/>
+<circle class="dot" cx="788.2" cy="100" r="6"/>
+<circle class="dot" cx="213.6" cy="100" r="6"/>
+<text class="sub" x="860" y="148" text-anchor="end">mg</text>
+<line class="mk" x1="465" y1="62" x2="465" y2="110"/><text class="lbl" x="465" y="54" text-anchor="middle">TB = trung vị = 499.5</text>
+<text class="tt" x="70" y="190">B. Mười ca nằm viện: lệch do một ca nằm lâu</text>
+<line class="e" x1="70" y1="270" x2="860" y2="270"/>
+<line class="e" x1="70" y1="270" x2="70" y2="275"/><text class="sub" x="70" y="290" text-anchor="middle">0</text>
+<line class="e" x1="141.8" y1="270" x2="141.8" y2="275"/><text class="sub" x="141.8" y="290" text-anchor="middle">2</text>
+<line class="e" x1="213.6" y1="270" x2="213.6" y2="275"/><text class="sub" x="213.6" y="290" text-anchor="middle">4</text>
+<line class="e" x1="285.5" y1="270" x2="285.5" y2="275"/><text class="sub" x="285.5" y="290" text-anchor="middle">6</text>
+<line class="e" x1="357.3" y1="270" x2="357.3" y2="275"/><text class="sub" x="357.3" y="290" text-anchor="middle">8</text>
+<line class="e" x1="429.1" y1="270" x2="429.1" y2="275"/><text class="sub" x="429.1" y="290" text-anchor="middle">10</text>
+<line class="e" x1="500.9" y1="270" x2="500.9" y2="275"/><text class="sub" x="500.9" y="290" text-anchor="middle">12</text>
+<line class="e" x1="572.7" y1="270" x2="572.7" y2="275"/><text class="sub" x="572.7" y="290" text-anchor="middle">14</text>
+<line class="e" x1="644.5" y1="270" x2="644.5" y2="275"/><text class="sub" x="644.5" y="290" text-anchor="middle">16</text>
+<line class="e" x1="716.4" y1="270" x2="716.4" y2="275"/><text class="sub" x="716.4" y="290" text-anchor="middle">18</text>
+<line class="e" x1="788.2" y1="270" x2="788.2" y2="275"/><text class="sub" x="788.2" y="290" text-anchor="middle">20</text>
+<line class="e" x1="860" y1="270" x2="860" y2="275"/><text class="sub" x="860" y="290" text-anchor="middle">22</text>
+<circle class="dot" cx="141.8" cy="260" r="6"/>
+<circle class="dot" cx="177.7" cy="260" r="6"/>
+<circle class="dot" cx="177.7" cy="246" r="6"/>
+<circle class="dot" cx="213.6" cy="260" r="6"/>
+<circle class="dot" cx="213.6" cy="246" r="6"/>
+<circle class="dot" cx="249.5" cy="260" r="6"/>
+<circle class="dot" cx="249.5" cy="246" r="6"/>
+<circle class="dot" cx="285.5" cy="260" r="6"/>
+<circle class="dot" cx="321.4" cy="260" r="6"/>
+<circle class="dot" cx="824.1" cy="260" r="6"/>
+<text class="sub" x="860" y="308" text-anchor="end">ngày</text>
+<line class="mk d" x1="231.6" y1="220" x2="231.6" y2="270"/><text class="sub" x="225.6" y="212" text-anchor="end">trung vị 4.5</text>
+<line class="mk" x1="285.5" y1="220" x2="285.5" y2="270"/><text class="lbl" x="291.5" y="212">TB 6</text>
+          </svg>
+        </div>
+        <figcaption><b>Hình 1.</b> Mỗi chấm là một quan sát; TB là trung bình. Ở A, các giá trị cân đối quanh điểm giữa nên trung bình và trung vị trùng nhau. Ở B, chỉ một ca nằm viện 21 ngày đã kéo trung bình (đường liền) ra xa phần lớn dữ liệu, trong khi trung vị (đường nét đứt) vẫn ở lại với bệnh nhân điển hình.</figcaption>
+      </figure>
+      <p>Với bộ dữ liệu lớn hơn, biểu đồ tần suất (histogram) và biểu đồ hộp (box plot) làm cùng nhiệm vụ đó. Dù dùng biểu đồ nào, hãy tìm ba điều: điểm giữa nằm ở đâu, dữ liệu trải rộng đến mức nào, và có đuôi lệch về một phía hay có giá trị nằm xa hẳn phần còn lại (<b>giá trị ngoại lai</b>, outlier) hay không.</p>
+
+      <h2 id="centre"><span class="n">04</span>Giá trị trung tâm: trung bình và trung vị</h2>
+      <p class="sub2">Hai cách nói "điển hình", và khi nào mỗi cách thất bại</p>
+      <p><b>Trung bình</b> (mean) là tổng chia cho số giá trị. Với \(n\) giá trị \(x_1, \dots, x_n\):</p>
+      \[ \bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i . \tag{1} \]
+      <p><b>Trung vị</b> (median) là giá trị nằm giữa sau khi sắp xếp. Nếu số giá trị là chẵn, trung vị là trung bình của hai giá trị ở giữa.</p>
+      <p>Với khối lượng viên nén, cả hai đều bằng 499.5 mg. Với thời gian nằm viện, trung bình là \(60/10 = 6\) ngày, nhưng các giá trị sau khi sắp xếp là 2, 3, 3, 4, <b>4, 5</b>, 5, 6, 7, 21, nên trung vị là \((4+5)/2 = 4.5\) ngày. Chín trong mười bệnh nhân nằm viện 7 ngày trở xuống, vậy mà trung bình lại gợi ý con số 6. Trung vị có tính <b>vững</b> (robust): đổi 21 thành 210 sẽ đẩy trung bình lên 24.9 ngày, còn trung vị vẫn giữ nguyên 4.5.</p>
+      <aside class="callout">
+        <p class="lab">Quy tắc kinh nghiệm</p>
+        <p>Dùng trung bình cho dữ liệu gần đối xứng và không có giá trị cực đoan. Dùng trung vị cho dữ liệu lệch, như thời gian nằm viện, thu nhập, thời gian sống còn, hay nồng độ (vốn không thể nhỏ hơn không).</p>
+      </aside>
+
+      <h2 id="spread"><span class="n">05</span>Độ phân tán: độ lệch chuẩn và tứ phân vị</h2>
+      <p class="sub2">Một giá trị điển hình nằm cách trung tâm bao xa</p>
+      <p>Hai lô có thể cùng khối lượng trung bình, nhưng một lô đồng đều còn lô kia thất thường. <b>Phương sai</b> (variance) đo độ phân tán bằng trung bình bình phương khoảng cách tới trung bình, còn <b>độ lệch chuẩn</b> (standard deviation, SD) là căn bậc hai của phương sai, giúp đưa đơn vị trở lại miligam:</p>
+      \[ s^2 = \frac{1}{n-1}\sum_{i=1}^{n} (x_i - \bar{x})^2, \qquad s = \sqrt{s^2}. \tag{2} \]
+      <p>Chia cho \(n-1\) thay vì \(n\) là để hiệu chỉnh một sai lệch nhỏ, sinh ra do các độ lệch được đo từ chính trung bình của mẫu. Dưới đây là toàn bộ phép tính cho các viên nén (trung bình 499.5 mg):</p>
+      <p class="cap"><b>Bảng 2.</b> Tính tay độ lệch chuẩn của mười khối lượng viên nén.</p>
+      <div class="tbl"><table>
+        <tr><td><b>Khối lượng \(x_i\) (mg)</b></td><td class="num">498</td><td class="num">502</td><td class="num">495</td><td class="num">501</td><td class="num">499</td><td class="num">503</td><td class="num">497</td><td class="num">500</td><td class="num">504</td><td class="num">496</td></tr>
+        <tr><td><b>\(x_i - \bar{x}\)</b></td><td class="num">−1.5</td><td class="num">2.5</td><td class="num">−4.5</td><td class="num">1.5</td><td class="num">−0.5</td><td class="num">3.5</td><td class="num">−2.5</td><td class="num">0.5</td><td class="num">4.5</td><td class="num">−3.5</td></tr>
+        <tr><td><b>\((x_i - \bar{x})^2\)</b></td><td class="num">2.25</td><td class="num">6.25</td><td class="num">20.25</td><td class="num">2.25</td><td class="num">0.25</td><td class="num">12.25</td><td class="num">6.25</td><td class="num">0.25</td><td class="num">20.25</td><td class="num">12.25</td></tr>
+      </table></div>
+      <p>Tổng các bình phương là 82.5, nên \(s^2 = 82.5/9 = 9.17\) mg² và \(s = 3.03\) mg. Một viên nén điển hình nằm cách trung bình của lô khoảng 3 mg.</p>
+      <p>SD thừa hưởng điểm yếu của trung bình: chỉ một giá trị cực đoan cũng làm nó phình to. Thời gian nằm viện có SD bằng 5.5 ngày, lớn hơn cả phần lớn các giá trị. Với dữ liệu lệch, hãy dùng <b>tứ phân vị</b> (quartile). Tứ phân vị thứ nhất (Q1) có một phần tư dữ liệu nằm dưới nó, tứ phân vị thứ ba (Q3) có ba phần tư. <b>Khoảng tứ phân vị</b> (interquartile range) IQR = Q3 − Q1 bao trọn nửa giữa của dữ liệu. Với thời gian nằm viện, Q1 ≈ 3.25 và Q3 ≈ 5.75 ngày, nên IQR là 2.5 ngày. Biểu đồ hộp vẽ chính xác những con số này.</p>
+      <p>Đừng ngạc nhiên nếu máy tính cầm tay, Excel và R cho các tứ phân vị hơi khác nhau với cùng một bộ dữ liệu nhỏ. Có nhiều quy tắc được chấp nhận để xác định chính xác tứ phân vị nằm ở đâu giữa hai điểm dữ liệu. Sự khác biệt này thu hẹp dần khi \(n\) tăng và không bao giờ làm thay đổi câu chuyện mà các con số kể.</p>
+      <aside class="callout">
+        <p class="lab">Cách báo cáo</p>
+        <p>Dữ liệu đối xứng: trung bình ± SD, ví dụ 499.5 ± 3.0 mg. Dữ liệu lệch: trung vị (IQR), ví dụ 4.5 (3.25–5.75) ngày. Luôn ghi kèm \(n\).</p>
+      </aside>
+      <h3>Độ phân tán tương đối: hệ số biến thiên</h3>
+      <p>SD bằng 3 mg là rất nhỏ với viên nén 500 mg nhưng lại rất lớn với viên 5 mg. Để so sánh độ phân tán giữa các thang đo khác nhau, hãy chia SD cho trung bình. Đó là <b>hệ số biến thiên</b> (coefficient of variation, CV); trong hoá phân tích và trong dược điển, nó được gọi là <b>độ lệch chuẩn tương đối</b> (relative standard deviation, RSD):</p>
+      \[ \mathrm{CV} = \frac{s}{\bar{x}} \times 100\% . \tag{3} \]
+      <p>Với các viên nén, \(\mathrm{CV} = 3.03/499.5 = 0.61\%\). Trong một phòng thí nghiệm HPLC, sáu lần tiêm lặp cùng một chất chuẩn có thể cho diện tích pic là 1520, 1534, 1511, 1528, 1517 và 1525: trung bình 1522.5, SD 8.2, nên RSD = 0.54%. Các phép thử thẩm định phương pháp (method validation) và phù hợp hệ thống (system suitability) đặt giới hạn cho chính con số này; một giới hạn thường gặp với các lần tiêm lặp là RSD 2%.</p>
+      <p>CV chỉ có ý nghĩa với các số đo trên thang có điểm không tuyệt đối (giá trị không nghĩa là “không có gì”), như khối lượng, nồng độ hay diện tích pic. Với nhiệt độ tính bằng °C, hoặc với các mức thay đổi có thể âm, CV là vô nghĩa.</p>
+
+      <h2 id="normal"><span class="n">06</span>Hình dạng dữ liệu: chuẩn và lệch</h2>
+      <p class="sub2">Đường cong hình chuông, quy tắc 68–95–99.7, và cách xử lý những phân phối có đuôi dài</p>
+      <p>Nhiều số đo sinh học là kết quả của rất nhiều tác động nhỏ và độc lập, như khối lượng viên nén hay chiều cao người trưởng thành. Chúng thường có dạng đường cong hình chuông gọi là <b>phân phối chuẩn</b> (normal distribution). Phân phối này được xác định hoàn toàn bởi trung bình \(\mu\) và độ lệch chuẩn \(\sigma\), và tuân theo một quy tắc đơn giản:</p>
+      <ul>
+        <li>khoảng <b>68%</b> giá trị nằm trong phạm vi 1 SD quanh trung bình,</li>
+        <li>khoảng <b>95%</b> nằm trong phạm vi 2 SD (chính xác hơn là 1.96 SD),</li>
+        <li>khoảng <b>99.7%</b> nằm trong phạm vi 3 SD.</li>
+      </ul>
+      <p>Nếu khối lượng viên nén có phân phối gần chuẩn với trung bình 499.5 mg và SD 3.03 mg, thì khoảng 95% số viên sẽ nặng từ \(499.5 - 2(3.03) = 493.4\) đến \(499.5 + 2(3.03) = 505.6\) mg. Một viên nặng 510 mg sẽ nằm cách trung bình hơn 3 SD, đủ hiếm để cần điều tra.</p>
+      <aside class="callout warn">
+        <p class="lab">Lưu ý</p>
+        <p>Không phải thứ gì cũng có phân phối chuẩn. Thời gian nằm viện, số lượng vi khuẩn và nồng độ thuốc thường lệch phải, giống panel B của Hình 1. Áp quy tắc 68–95–99.7 cho chúng sẽ cho kết quả vô nghĩa, chẳng hạn một "khoảng điển hình" chứa cả số ngày âm.</p>
+      </aside>
+      <h3>Dữ liệu lệch và logarit</h3>
+      <p>Nồng độ thuốc là ví dụ kinh điển về số đo lệch trong ngành dược. Giả sử nồng độ đỉnh trong huyết tương (peak plasma concentration, C<sub>max</sub>) sau một liều được đo ở tám tình nguyện viên: 2.1, 3.4, 2.8, 5.9, 1.7, 4.2, 12.5 và 3.1 µg/mL. Trung bình là 4.46 µg/mL, trung vị là 3.25 µg/mL, và chỉ một tình nguyện viên ở mức 12.5 đã kéo trung bình lên. Hình 2 biểu diễn các giá trị này bằng <b>biểu đồ hộp</b>.</p>
+      <figure>
+        <div class="fig-scroll">
+          <svg class="dg" viewBox="0 0 900 340" role="img" aria-label="Hai biểu đồ hộp của cùng tám giá trị Cmax. Trên thang gốc, hộp nằm từ 2.45 đến 5.05 microgam trên mililít, trung vị là 3.25, và giá trị 12.5 nằm tách xa như một giá trị ngoại lai có thể có. Trên thang logarit, hộp nằm cân đối và giá trị 12.5 nằm trong phạm vi râu.">
+<text class="tt" x="70" y="38">A. Cmax trên thang gốc: một đuôi phải dài</text>
+<line class="e" x1="70" y1="130" x2="860" y2="130"/>
+<line class="e" x1="70" y1="130" x2="70" y2="135"/><text class="sub" x="70" y="150" text-anchor="middle">0</text>
+<line class="e" x1="182.9" y1="130" x2="182.9" y2="135"/><text class="sub" x="182.9" y="150" text-anchor="middle">2</text>
+<line class="e" x1="295.7" y1="130" x2="295.7" y2="135"/><text class="sub" x="295.7" y="150" text-anchor="middle">4</text>
+<line class="e" x1="408.6" y1="130" x2="408.6" y2="135"/><text class="sub" x="408.6" y="150" text-anchor="middle">6</text>
+<line class="e" x1="521.4" y1="130" x2="521.4" y2="135"/><text class="sub" x="521.4" y="150" text-anchor="middle">8</text>
+<line class="e" x1="634.3" y1="130" x2="634.3" y2="135"/><text class="sub" x="634.3" y="150" text-anchor="middle">10</text>
+<line class="e" x1="747.1" y1="130" x2="747.1" y2="135"/><text class="sub" x="747.1" y="150" text-anchor="middle">12</text>
+<line class="e" x1="860" y1="130" x2="860" y2="135"/><text class="sub" x="860" y="150" text-anchor="middle">14</text>
+<text class="sub" x="860" y="168" text-anchor="end">µg/mL</text>
+<circle class="dot" cx="188.5" cy="60" r="5"/>
+<circle class="dot" cx="261.9" cy="60" r="5"/>
+<circle class="dot" cx="228" cy="60" r="5"/>
+<circle class="dot" cx="402.9" cy="60" r="5"/>
+<circle class="dot" cx="165.9" cy="60" r="5"/>
+<circle class="dot" cx="307" cy="60" r="5"/>
+<circle class="dot" cx="775.4" cy="60" r="5"/>
+<circle class="dot" cx="244.9" cy="60" r="5"/>
+<line class="e" x1="165.9" y1="97.0" x2="208.2" y2="97.0"/><line class="e" x1="355" y1="97.0" x2="402.9" y2="97.0"/>
+<line class="e" x1="165.9" y1="90" x2="165.9" y2="104"/>
+<line class="e" x1="402.9" y1="90" x2="402.9" y2="104"/>
+<rect class="bd" x="208.2" y="84" width="146.7" height="26" rx="3"/>
+<line class="mk" x1="253.4" y1="84" x2="253.4" y2="110"/>
+<circle class="dot o" cx="775.4" cy="97.0" r="6"/>
+<text class="sub" x="775.4" y="78" text-anchor="middle">ngoại lai?</text>
+<text class="tt" x="70" y="198">B. Cùng số liệu trên thang logarit: gần đối xứng</text>
+<line class="e" x1="70" y1="290" x2="860" y2="290"/>
+<line class="e" x1="70" y1="290" x2="70" y2="295"/><text class="sub" x="70" y="310" text-anchor="middle">1</text>
+<line class="e" x1="268.2" y1="290" x2="268.2" y2="295"/><text class="sub" x="268.2" y="310" text-anchor="middle">2</text>
+<line class="e" x1="384.1" y1="290" x2="384.1" y2="295"/><text class="sub" x="384.1" y="310" text-anchor="middle">3</text>
+<line class="e" x1="530.2" y1="290" x2="530.2" y2="295"/><text class="sub" x="530.2" y="310" text-anchor="middle">5</text>
+<line class="e" x1="728.3" y1="290" x2="728.3" y2="295"/><text class="sub" x="728.3" y="310" text-anchor="middle">10</text>
+<line class="e" x1="844.3" y1="290" x2="844.3" y2="295"/><text class="sub" x="844.3" y="310" text-anchor="middle">15</text>
+<text class="sub" x="860" y="328" text-anchor="end">µg/mL, thang log</text>
+<circle class="dot" cx="282.1" cy="220" r="5"/>
+<circle class="dot" cx="419.9" cy="220" r="5"/>
+<circle class="dot" cx="364.4" cy="220" r="5"/>
+<circle class="dot" cx="577.5" cy="220" r="5"/>
+<circle class="dot" cx="221.7" cy="220" r="5"/>
+<circle class="dot" cx="480.3" cy="220" r="5"/>
+<circle class="dot" cx="792.1" cy="220" r="5"/>
+<circle class="dot" cx="393.5" cy="220" r="5"/>
+<line class="e" x1="221.7" y1="257.0" x2="323.3" y2="257.0"/><line class="e" x1="528.9" y1="257.0" x2="792.1" y2="257.0"/>
+<line class="e" x1="221.7" y1="250" x2="221.7" y2="264"/>
+<line class="e" x1="792.1" y1="250" x2="792.1" y2="264"/>
+<rect class="bd" x="323.3" y="244" width="205.6" height="26" rx="3"/>
+<line class="mk" x1="406.7" y1="244" x2="406.7" y2="270"/>
+          </svg>
+        </div>
+        <figcaption><b>Hình 2.</b> Biểu đồ hộp vẽ trung vị (vạch đậm), một hộp bao quanh nửa giữa của dữ liệu, và các râu (whisker) kéo tới những giá trị xa nhất còn nằm trong phạm vi 1.5 lần chiều dài hộp tính từ mép hộp. Các điểm nằm ngoài râu được đánh dấu là giá trị ngoại lai có thể có. Trên thang logarit (B), đuôi dài biến mất và giá trị 12.5 µg/mL không còn bất thường nữa.</figcaption>
+      </figure>
+      <p>Nồng độ thuốc biến thiên theo kiểu <i>nhân</i>: một tình nguyện viên thải trừ thuốc nhanh gấp đôi người khác, chứ không phải nhanh hơn 2 µg/mL. Lấy logarit (logarithm) biến các tỷ số thành hiệu số, nhờ đó loại dữ liệu này thường trở nên gần đối xứng, như panel B cho thấy. Tính trung bình trên thang logarit (log scale) rồi biến đổi ngược lại ta được <b>trung bình nhân</b> (geometric mean):</p>
+      \[ \bar{x}_{\text{nhân}} = 10^{\frac{1}{n}\sum \log_{10} x_i} = 10^{0.564} = 3.67 \ \mu\text{g/mL}, \tag{4} \]
+      <p>giá trị này nằm gần trung vị và mô tả một tình nguyện viên điển hình tốt hơn trung bình thông thường. Đây không phải mẹo trên lớp. Các nghiên cứu tương đương sinh học (bioequivalence), vốn quyết định một thuốc generic có thể thay thế thuốc gốc hay không, phân tích AUC và C<sub>max</sub> trên thang logarit: khoảng tin cậy 90% cho tỷ số giữa các trung bình nhân phải nằm trong khoảng từ 80% đến 125%.</p>
+      <aside class="callout">
+        <p class="lab">Ngoại lai hay có thật?</p>
+        <p>Một điểm nằm ngoài râu là một câu hỏi, không phải một phán quyết. Hãy kiểm tra xem có lỗi chép số liệu, pha loãng hay lấy mẫu không. Nếu không có lỗi nào, hãy giữ giá trị đó: một tình nguyện viên hấp thu thuốc tốt bất thường chính là điều mà một nghiên cứu dược động học cần chú ý.</p>
+      </aside>
+
+      <h2 id="probability"><span class="n">07</span>Xác suất và cái bẫy của xét nghiệm chẩn đoán</h2>
+      <p class="sub2">Xác suất của A khi biết B không phải là xác suất của B khi biết A</p>
+      <p><b>Xác suất</b> (probability) là một số từ 0 đến 1 đo khả năng xảy ra của một sự kiện. <b>Xác suất có điều kiện</b> (conditional probability) \(P(A \mid B)\) là xác suất của A khi đã biết B xảy ra. Lỗi phổ biến nhất trong y khoa và cả ở toà án là đánh tráo hai xác suất này.</p>
+      <p>Ba quy tắc sau đủ cho hầu hết các phép tính thường ngày:</p>
+      <ul>
+        <li><b>Biến cố đối (complement):</b> \(P(\text{không } A) = 1 - P(A)\). Nếu 98% số viên nén đạt một phép kiểm tra thì 2% không đạt.</li>
+        <li><b>Và, với các biến cố độc lập (independent events):</b> \(P(A \text{ và } B) = P(A) \times P(B)\). Nếu hai kiểm nghiệm viên làm việc độc lập và mỗi người bỏ sót 10% số viên lỗi, thì cả hai cùng bỏ sót một viên với xác suất \(0.1 \times 0.1 = 1\%\).</li>
+        <li><b>Hoặc:</b> \(P(A \text{ hoặc } B) = P(A) + P(B) - P(A \text{ và } B)\); trừ đi phần chồng lấn để không đếm hai lần.</li>
+      </ul>
+      <p>Các quy tắc này kết hợp được với nhau. Ba phép thử độc lập, mỗi phép có 5% khả năng báo động giả, sẽ cho ít nhất một báo động giả với xác suất \(1 - 0.95^3 = 14\%\), một phép tính sẽ trở lại ở Phần 2. Tính độc lập là một giả định thật sự: hai kiểm nghiệm viên cùng soi một viên nén dưới cùng một ánh đèn kém thì không độc lập, và con số 1% kia sẽ là quá lạc quan.</p>
+      <p>Xét một xét nghiệm sàng lọc cho một bệnh có tỷ lệ mắc 1% trong quần thể. Xét nghiệm này tốt: nó phát hiện được 95% người mắc bệnh (<b>độ nhạy</b>, sensitivity) và loại trừ đúng 90% người không mắc (<b>độ đặc hiệu</b>, specificity). Một bệnh nhân có kết quả dương tính. Khả năng người đó thật sự mắc bệnh là bao nhiêu?</p>
+      <p>Hầu hết mọi người trả lời "95%". Cách dễ nhất để tìm ra đáp án đúng là hình dung 10,000 người rồi đếm, như trong Hình 3.</p>
+      <figure>
+        <div class="fig-scroll">
+          <div class="key" aria-label="Chú giải màu">
+            <span><i class="sw d"></i>Mắc bệnh</span>
+            <span><i class="sw a"></i>Dương tính thật</span>
+            <span><i class="sw s"></i>Dương tính giả</span>
+            <span><i class="sw n"></i>Kết quả khác</span>
+          </div>
+          <svg class="dg" viewBox="0 0 900 270" role="img" aria-label="Sơ đồ cây của 10,000 người: 100 người mắc bệnh, trong đó 95 người dương tính và 5 người âm tính; 9,900 người không mắc, trong đó 990 người dương tính và 8,910 người âm tính. Tổng cộng có 1,085 người dương tính, và chỉ 95 người trong số đó mắc bệnh.">
+            <defs>
+              <marker id="s1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+            </defs>
+            <rect class="box" x="360" y="16" width="180" height="48" rx="6"/>
+            <text class="tt" x="450" y="37" text-anchor="middle">10,000 người</text>
+            <text class="sub" x="450" y="55" text-anchor="middle">tỷ lệ mắc 1%</text>
+            <line class="e" x1="450" y1="64" x2="450" y2="86"/>
+            <line class="e" x1="225" y1="86" x2="675" y2="86"/>
+            <line class="e" x1="225" y1="86" x2="225" y2="108" marker-end="url(#s1a)"/>
+            <line class="e" x1="675" y1="86" x2="675" y2="108" marker-end="url(#s1a)"/>
+            <rect class="bd" x="125" y="110" width="200" height="48" rx="6"/>
+            <text class="tt" x="225" y="131" text-anchor="middle">100 người mắc bệnh</text>
+            <text class="sub" x="225" y="149" text-anchor="middle">1% của 10,000</text>
+            <rect class="box" x="575" y="110" width="200" height="48" rx="6"/>
+            <text class="tt" x="675" y="131" text-anchor="middle">9,900 không mắc</text>
+            <text class="sub" x="675" y="149" text-anchor="middle">99% của 10,000</text>
+            <line class="e" x1="225" y1="158" x2="225" y2="180"/>
+            <line class="e" x1="125" y1="180" x2="325" y2="180"/>
+            <line class="e" x1="125" y1="180" x2="125" y2="202" marker-end="url(#s1a)"/>
+            <line class="e" x1="325" y1="180" x2="325" y2="202" marker-end="url(#s1a)"/>
+            <line class="e" x1="675" y1="158" x2="675" y2="180"/>
+            <line class="e" x1="575" y1="180" x2="775" y2="180"/>
+            <line class="e" x1="575" y1="180" x2="575" y2="202" marker-end="url(#s1a)"/>
+            <line class="e" x1="775" y1="180" x2="775" y2="202" marker-end="url(#s1a)"/>
+            <rect class="ba" x="40" y="204" width="170" height="52" rx="6"/>
+            <text class="tt on" x="125" y="226" text-anchor="middle">95 dương tính</text>
+            <text class="on" x="125" y="244" text-anchor="middle">độ nhạy 95%</text>
+            <rect class="box" x="240" y="204" width="170" height="52" rx="6"/>
+            <text class="tt" x="325" y="226" text-anchor="middle">5 âm tính</text>
+            <text class="sub" x="325" y="244" text-anchor="middle">ca bị bỏ sót</text>
+            <rect class="bs" x="490" y="204" width="170" height="52" rx="6"/>
+            <text class="tt" x="575" y="226" text-anchor="middle">990 dương tính</text>
+            <text class="sub" x="575" y="244" text-anchor="middle">báo động giả, 10%</text>
+            <rect class="box" x="690" y="204" width="170" height="52" rx="6"/>
+            <text class="tt" x="775" y="226" text-anchor="middle">8,910 âm tính</text>
+            <text class="sub" x="775" y="244" text-anchor="middle">độ đặc hiệu 90%</text>
+          </svg>
+        </div>
+        <figcaption><b>Hình 3.</b> Đếm thay vì nhân. Có 1,085 người dương tính, nhưng chỉ 95 người ở ô tím đặc là thật sự mắc bệnh. 990 ca báo động giả đông gấp mười lần số đó, vì người khoẻ mạnh phổ biến hơn rất nhiều.</figcaption>
+      </figure>
+      <p>Vậy xác suất mắc bệnh khi xét nghiệm dương tính, tức <b>giá trị tiên đoán dương</b> (positive predictive value, PPV), là</p>
+      \[ P(\text{mắc bệnh} \mid \text{dương tính}) = \frac{95}{95 + 990} = \frac{95}{1085} \approx 0.088 , \tag{5} \]
+      <p>khoảng 9%, không phải 95%. Con số 95% là \(P(\text{dương tính} \mid \text{mắc bệnh})\), một câu hỏi khác hẳn. Bỏ qua việc bệnh vốn hiếm đến mức nào được gọi là <b>ngụy biện tỷ lệ nền</b> (base-rate fallacy). Đó là lý do một kết quả sàng lọc dương tính thường được kiểm tra lại bằng một xét nghiệm thứ hai đặc hiệu hơn. Đó cũng là lý do cùng một xét nghiệm có thể cho kết quả rất khác nhau ở cộng đồng chung và ở phòng khám chuyên khoa, nơi bệnh phổ biến hơn nhiều.</p>
+
+      <h2 id="population"><span class="n">08</span>Quần thể và mẫu</h2>
+      <p class="sub2">Điều ta muốn biết, và phần ta thực sự đo được</p>
+      <p>Hầu như mọi nghiên cứu dược và sinh học đều muốn kết luận về một nhóm lớn, nhưng chỉ đo được một phần nhỏ của nhóm đó.</p>
+      <ul>
+        <li><b>Quần thể</b> (population) là toàn bộ nhóm mà câu hỏi hướng tới: mọi viên nén trong lô, mọi người trưởng thành bị tăng huyết áp có thể dùng thuốc, mọi cây <i>Panax vietnamensis</i> trong vùng phân bố tự nhiên của nó.</li>
+        <li><b>Mẫu</b> (sample) là phần bạn thực sự đo: 10 viên nén bạn đã cân, 16 bệnh nhân bạn đã tuyển, 30 củ bạn đã thu hái.</li>
+      </ul>
+      <p>Ta lấy mẫu vì đo tất cả là bất khả thi, quá tốn kém, hoặc phá huỷ đối tượng. Phép thử độ hoà tan phá huỷ viên nén, nên thử cả lô thì chẳng còn gì để bán. Đôi khi quần thể thậm chí chưa tồn tại: một thử nghiệm lâm sàng nói về tất cả những bệnh nhân <i>tương lai</i> sẽ dùng thuốc.</p>
+      <p class="cap"><b>Bảng 3.</b> Quần thể và mẫu trong công việc thường ngày ở phòng thí nghiệm và lâm sàng.</p>
+      <div class="tbl"><table>
+        <tr><th>Câu hỏi</th><th>Quần thể</th><th>Mẫu</th></tr>
+        <tr><td>Lô này có đạt chuẩn không?</td><td>toàn bộ 100,000 viên nén trong lô</td><td>10 viên lấy rải đều trong suốt mẻ sản xuất</td></tr>
+        <tr><td>Thuốc có làm giảm huyết áp không?</td><td>mọi người trưởng thành bị tăng huyết áp có thể được kê thuốc</td><td>16 bệnh nhân tham gia thử nghiệm</td></tr>
+        <tr><td>Sâm hoang dã chứa bao nhiêu ginsenosid?</td><td>mọi cây <i>P. vietnamensis</i> trong vùng phân bố tự nhiên</td><td>30 củ từ ba điểm thu hái</td></tr>
+        <tr><td>Nồng độ thật của dịch chiết này là bao nhiêu?</td><td>mọi phép đo có thể thực hiện trên máy HPLC này</td><td>3 lần tiêm lặp lại</td></tr>
+      </table></div>
+
+      <h3>Tham số và thống kê</h3>
+      <p>Con số mô tả quần thể là một <b>tham số</b> (parameter). Nó cố định nhưng ta không biết. Con số tương ứng tính từ mẫu là một <b>thống kê</b> (statistic), hay đại lượng thống kê. Ta biết nó, nhưng nó thay đổi từ mẫu này sang mẫu khác. Các nhà thống kê phân biệt hai loại bằng ký hiệu: chữ Hy Lạp cho tham số, chữ Latin cho thống kê.</p>
+      <p class="cap"><b>Bảng 4.</b> Các tham số của quần thể và các thống kê mẫu dùng để ước lượng chúng.</p>
+      <div class="tbl"><table>
+        <tr><th>Đại lượng</th><th>Quần thể (tham số)</th><th>Mẫu (thống kê)</th></tr>
+        <tr><td>Cỡ</td><td class="num">\(N\)</td><td class="num">\(n\)</td></tr>
+        <tr><td>Trung bình</td><td class="num">\(\mu\)</td><td class="num">\(\bar{x}\)</td></tr>
+        <tr><td>Độ lệch chuẩn</td><td class="num">\(\sigma\)</td><td class="num">\(s\)</td></tr>
+        <tr><td>Tỷ lệ (vd. khỏi bệnh)</td><td class="num">\(\pi\)</td><td class="num">\(\hat{p}\)</td></tr>
+      </table></div>
+      <p>Toàn bộ suy luận thống kê xoay quanh mũi tên từ phải sang trái trong Bảng 4: dùng \(\bar{x}\) để nói điều gì đó về \(\mu\), và nói trung thực rằng ước lượng ấy có thể sai đến đâu.</p>
+
+      <h3>Biến thiên do lấy mẫu</h3>
+      <p>Ngoài đời bạn không bao giờ thấy được quần thể, nhưng trong mô phỏng trên máy tính thì có thể. Hình 4 tạo một lô 100,000 viên nén với trung bình thật là 500.0 mg và SD là 3.0 mg, rồi rút ngẫu nhiên bốn mẫu, mỗi mẫu 10 viên.</p>
+      <figure>
+        <div class="fig-scroll">
+          <div class="key" aria-label="Chú giải màu">
+            <span><i class="sw d"></i>Quần thể (thực tế không biết được)</span>
+            <span><i class="sw n"></i>Các mẫu có thể rút ra</span>
+            <span><i class="sw a"></i>Điều các mẫu cho thấy</span>
+          </div>
+          <svg class="dg" viewBox="0 0 900 280" role="img" aria-label="Một lô 100,000 viên nén có trung bình 500.0 mg và SD 3.0 mg. Bốn mẫu ngẫu nhiên, mỗi mẫu 10 viên, cho trung bình lần lượt 500.42, 498.91, 501.95 và 500.88 mg. Qua 1,000 mẫu như vậy, các trung bình có SD là 0.93 mg, gần với sigma chia căn n, 0.95 mg.">
+            <defs>
+              <marker id="s1p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+            </defs>
+            <rect class="bd" x="16" y="100" width="240" height="80" rx="6"/>
+            <text class="tt" x="136" y="125" text-anchor="middle">Quần thể: cả lô</text>
+            <text class="sub" x="136" y="145" text-anchor="middle">100,000 viên nén</text>
+            <text class="sub" x="136" y="165" text-anchor="middle">μ = 500.0 mg, σ = 3.0 mg</text>
+            <line class="e" x1="256" y1="140" x2="300" y2="140"/>
+            <line class="e" x1="300" y1="40" x2="300" y2="240"/>
+            <line class="e" x1="300" y1="40" x2="338" y2="40" marker-end="url(#s1p)"/>
+            <line class="e" x1="300" y1="106" x2="338" y2="106" marker-end="url(#s1p)"/>
+            <line class="e" x1="300" y1="174" x2="338" y2="174" marker-end="url(#s1p)"/>
+            <line class="e" x1="300" y1="240" x2="338" y2="240" marker-end="url(#s1p)"/>
+            <rect class="box" x="340" y="16" width="250" height="48" rx="6"/>
+            <text class="tt" x="465" y="36" text-anchor="middle">Mẫu 1 · n = 10</text>
+            <text class="sub" x="465" y="54" text-anchor="middle">x̄ = 500.42 mg, s = 3.66 mg</text>
+            <rect class="box" x="340" y="82" width="250" height="48" rx="6"/>
+            <text class="tt" x="465" y="102" text-anchor="middle">Mẫu 2 · n = 10</text>
+            <text class="sub" x="465" y="120" text-anchor="middle">x̄ = 498.91 mg, s = 2.27 mg</text>
+            <rect class="box" x="340" y="150" width="250" height="48" rx="6"/>
+            <text class="tt" x="465" y="170" text-anchor="middle">Mẫu 3 · n = 10</text>
+            <text class="sub" x="465" y="188" text-anchor="middle">x̄ = 501.95 mg, s = 2.85 mg</text>
+            <rect class="box" x="340" y="216" width="250" height="48" rx="6"/>
+            <text class="tt" x="465" y="236" text-anchor="middle">Mẫu 4 · n = 10</text>
+            <text class="sub" x="465" y="254" text-anchor="middle">x̄ = 500.88 mg, s = 2.46 mg</text>
+            <line class="e" x1="590" y1="40" x2="612" y2="40"/>
+            <line class="e" x1="590" y1="106" x2="612" y2="106"/>
+            <line class="e" x1="590" y1="174" x2="612" y2="174"/>
+            <line class="e" x1="590" y1="240" x2="612" y2="240"/>
+            <line class="e" x1="612" y1="40" x2="612" y2="240"/>
+            <line class="e" x1="612" y1="140" x2="638" y2="140" marker-end="url(#s1p)"/>
+            <rect class="ba" x="640" y="100" width="244" height="80" rx="6"/>
+            <text class="tt on" x="762" y="125" text-anchor="middle">x̄ thay đổi theo mẫu</text>
+            <text class="on" x="762" y="145" text-anchor="middle">1,000 mẫu: SD của x̄ = 0.93 mg</text>
+            <text class="on" x="762" y="165" text-anchor="middle">gần với σ/√n = 0.95 mg</text>
+          </svg>
+        </div>
+        <figcaption><b>Hình 4.</b> Bốn mẫu ngẫu nhiên, lấy đúng cách từ cùng một lô, cho bốn trung bình khác nhau, từ 498.9 đến 502.0 mg. Không mẫu nào sai cả; sự dao động này chính là biến thiên do lấy mẫu (sampling variability). Lặp lại việc rút mẫu 1,000 lần cho thấy mức dao động điển hình lớn đến đâu, và đó chính là thứ mà sai số chuẩn ở mục sau ước lượng từ chỉ một mẫu.</figcaption>
+      </figure>
+      <p>Có hai bài học. Thứ nhất, trung bình của một mẫu không bao giờ đúng bằng \(\mu\), nên mọi ước lượng đều cần một biên sai số. Thứ hai, biên sai số thu hẹp khi cỡ mẫu tăng: trong cùng mô phỏng đó, mẫu 40 viên thay vì 10 viên cho các trung bình có SD 0.47 mg, khoảng một nửa. Cỡ mẫu gấp bốn, độ bất định giảm một nửa.</p>
+
+      <h3>Cách lấy mẫu</h3>
+      <p>Mọi phần còn lại của loạt bài đều giả định mẫu <b>đại diện</b> cho quần thể. Điều đó phụ thuộc vào cách chọn mẫu, chứ không phải cỡ mẫu lớn hay nhỏ.</p>
+      <ul>
+        <li><b>Lấy mẫu ngẫu nhiên đơn giản</b> (simple random sampling): mọi thành viên của quần thể đều có cơ hội được chọn như nhau, ví dụ chọn viên nén theo số ngẫu nhiên trong suốt cả mẻ sản xuất.</li>
+        <li><b>Lấy mẫu phân tầng</b> (stratified sampling): chia quần thể thành các nhóm có thể khác nhau (đầu, giữa và cuối mẻ; ba tỉnh) rồi lấy mẫu ngẫu nhiên trong từng nhóm. Cách này bảo đảm nhóm nào cũng có mặt.</li>
+        <li><b>Lấy mẫu thuận tiện</b> (convenience sampling): lấy những gì dễ lấy nhất, như những viên đầu tiên ra khỏi máy dập hay bệnh nhân ở một bệnh viện chuyên khoa. Cách này phổ biến nhưng rủi ro.</li>
+      </ul>
+      <aside class="callout warn">
+        <p class="lab">Sai lệch chọn mẫu (selection bias)</p>
+        <p>Nếu cách lấy mẫu có liên quan đến chính đại lượng bạn đo, trung bình mẫu sẽ bị sai lệch, và mẫu càng lớn chỉ càng làm bạn tự tin hơn vào một đáp án sai. Viên nén chỉ lấy ở đầu mẻ sẽ bỏ sót sự trôi dần khi chày dập mòn đi. Bệnh nhân tuyển ở bệnh viện tuyến trên nặng hơn bệnh nhân ngoài cộng đồng, lại chính là vấn đề tỷ lệ nền ở Mục 7. Củ sâm mua ngoài chợ có thể già hơn hoặc to hơn cây mọc hoang. Hãy luôn tự hỏi: ai, hay cái gì, đã có cơ hội lọt vào mẫu của tôi?</p>
+      </aside>
+
+      <h2 id="sample"><span class="n">09</span>Từ mẫu đến quần thể</h2>
+      <p class="sub2">Sai số chuẩn và khoảng tin cậy 95%</p>
+      <p>Quay lại dữ liệu thật của chúng ta: 10 viên nén với \(\bar{x} = 499.5\) mg và \(s = 3.03\) mg. Ta không thể rút 1,000 mẫu như ở Hình 4, nhưng cũng không cần. <b>Sai số chuẩn</b> (standard error, SE) ước lượng độ phân tán của các trung bình mẫu chỉ từ một mẫu duy nhất:</p>
+      \[ \mathrm{SE} = \frac{s}{\sqrt{n}} = \frac{3.03}{\sqrt{10}} = 0.96 \text{ mg}. \tag{6} \]
+      <p>Hãy để ý \(\sqrt{n}\): muốn giảm sai số chuẩn đi một nửa, bạn cần số viên nén gấp bốn lần. SD mô tả các viên nén; SE mô tả độ chính xác của trung bình. Nhầm lẫn hai đại lượng này là lỗi thường gặp trong các bài báo đã xuất bản.</p>
+      <p><b>Khoảng tin cậy 95%</b> (confidence interval, CI) biến ước lượng và SE của nó thành một khoảng. Với mẫu nhỏ, khoảng này dùng hệ số nhân từ phân phối \(t\) (2.26 khi \(n = 10\)) thay cho 1.96:</p>
+      <div class="eq main">
+        <p class="lab">Khoảng tin cậy 95% cho một trung bình</p>
+        \[ \bar{x} \pm t_{0.975,\,n-1} \cdot \mathrm{SE} = 499.5 \pm 2.26 \times 0.96 = [497.3,\ 501.7] \text{ mg}. \tag{7} \]
+      </div>
+      <aside class="callout">
+        <p class="lab">Ý nghĩa của khoảng tin cậy</p>
+        <p>Nếu lặp lại toàn bộ quy trình (lấy mẫu 10 viên, tính khoảng) rất nhiều lần, khoảng 95% số khoảng thu được sẽ chứa trung bình thật của lô. Điều đó <i>không</i> có nghĩa là 95% số viên nặng từ 497.3 đến 501.7 mg; khoảng đó phải rộng hơn nhiều (khoảng 493 đến 506 mg, theo Mục 6).</p>
+      </aside>
+      <p>Khoảng tin cậy chứa giá trị ghi trên nhãn là 500 mg, nên dữ liệu này phù hợp với một lô đạt chuẩn. Ở Phần 2, chính ý tưởng này sẽ trở thành một kiểm định giả thuyết chính thức.</p>
+
+      <h2 id="r"><span class="n">10</span>Thực hành với R</h2>
+      <p class="sub2">Mọi con số trong buổi này chỉ trong vài dòng lệnh</p>
+      <p>R miễn phí và là công cụ tiêu chuẩn trong thống kê sinh học. Hãy dán đoạn mã này vào R hoặc RStudio; phần chú thích cho biết kết quả đầu ra.</p>
+<pre data-lang="R"><code>w <- c(498, 502, 495, 501, 499, 503, 497, 500, 504, 496)   # khối lượng viên nén, mg
+mean(w); median(w)          # 499.5  499.5
+sd(w)                       # 3.03
+sd(w) / sqrt(length(w))     # sai số chuẩn, 0.957
+t.test(w, mu = 500)$conf.int   # 497.33 501.67
+
+stay <- c(2, 3, 3, 4, 4, 5, 5, 6, 7, 21)   # thời gian nằm viện, ngày
+mean(stay); median(stay)    # 6  4.5
+quantile(stay)              # Q1 = 3.25, Q3 = 5.75
+IQR(stay)                   # 2.5
+
+stripchart(w, method = "stack", pch = 19)   # vẽ nhanh biểu đồ chấm
+
+100 * sd(w) / mean(w)                        # CV, 0.61 %
+cmax <- c(2.1, 3.4, 2.8, 5.9, 1.7, 4.2, 12.5, 3.1)   # µg/mL
+mean(cmax); median(cmax)                     # 4.46  3.25
+10^mean(log10(cmax))                         # trung bình nhân, 3.67
+boxplot(cmax, horizontal = TRUE)             # Hình 2A
+boxplot(log10(cmax), horizontal = TRUE)      # Hình 2B
+
+# Hình 4: mô phỏng một lô, rồi lấy mẫu 10 viên nhiều lần
+set.seed(2026)
+batch <- rnorm(100000, mean = 500, sd = 3)
+mean(sample(batch, 10))                          # 500.42; chạy lại sẽ được một mẫu khác
+means <- replicate(1000, mean(sample(batch, 10)))
+sd(means)                                        # 0.93, gần với 3 / sqrt(10)</code></pre>
+
+      <h2 id="terms"><span class="n">A</span>Thuật ngữ chính</h2>
+      <p class="sub2">Sẽ được dùng lại ở Phần 2 và 3</p>
+      <dl class="gloss">
+        <div><dt>Biến (variable)</dt><dd>Bất cứ thông tin nào được ghi lại cho mỗi đơn vị: khối lượng, loài, đáp ứng.</dd></div>
+        <div><dt>Trung bình, trung vị (mean, median)</dt><dd>Hai thước đo giá trị trung tâm; trung vị ít bị ảnh hưởng bởi giá trị ngoại lai.</dd></div>
+        <div><dt>Độ lệch chuẩn (standard deviation)</dt><dd>Khoảng cách điển hình từ một giá trị tới trung bình.</dd></div>
+        <div><dt>Khoảng tứ phân vị (interquartile range)</dt><dd>Độ rộng của nửa giữa dữ liệu, Q3 − Q1.</dd></div>
+        <div><dt>Hệ số biến thiên (coefficient of variation)</dt><dd>SD tính theo phần trăm của trung bình; trong phân tích gọi là RSD.</dd></div>
+        <div><dt>Trung bình nhân (geometric mean)</dt><dd>Trung bình của các logarit rồi biến đổi ngược lại; phù hợp với dữ liệu dương, lệch.</dd></div>
+        <div><dt>Phân phối chuẩn (normal distribution)</dt><dd>Đường cong hình chuông; 68–95–99.7% giá trị nằm trong 1, 2, 3 SD.</dd></div>
+        <div><dt>Xác suất có điều kiện (conditional probability)</dt><dd>\(P(A \mid B)\): khả năng xảy ra A khi đã biết B.</dd></div>
+        <div><dt>Quần thể, mẫu (population, sample)</dt><dd>Toàn bộ nhóm mà câu hỏi hướng tới, và phần được đo của nhóm đó.</dd></div>
+        <div><dt>Tham số, thống kê (parameter, statistic)</dt><dd>Một con số cố định, chưa biết của quần thể (\(\mu\)) và ước lượng của nó từ mẫu (\(\bar{x}\)).</dd></div>
+        <div><dt>Sai lệch chọn mẫu (selection bias)</dt><dd>Mẫu khác với quần thể do cách nó được chọn.</dd></div>
+        <div><dt>Sai số chuẩn (standard error)</dt><dd>Mức dao động của trung bình mẫu giữa các mẫu, \(s/\sqrt{n}\).</dd></div>
+        <div><dt>Khoảng tin cậy (confidence interval)</dt><dd>Một khoảng được xây dựng sao cho 95% các khoảng như vậy chứa giá trị thật.</dd></div>
+      </dl>
+
+      <h2 id="sources"><span class="n">B</span>Nguồn và tài liệu đọc thêm</h2>
+      <p class="sub2">Loạt bài này dựa trên đâu</p>
+      <p class="ref">Loạt bài đi theo mạch của học phần <a href="https://web.stanford.edu/class/stats60/">STATS 60, Introduction to Statistics</a> của Đại học Stanford (học kỳ xuân 2026): tư duy về dữ liệu, tóm tắt dữ liệu, xác suất, rồi đến kiểm định giả thuyết và thí nghiệm. Ở đây nội dung được viết lại cho sinh viên dược và sinh học, với các ví dụ từ phòng thí nghiệm và lâm sàng, và mở rộng sang ANOVA ở Phần 3, phần mà học phần gốc không đề cập. Mọi bộ dữ liệu trong loạt bài đều được tạo ra cho mục đích giảng dạy và được chọn sao cho có thể tự tính tay để kiểm tra.</p>
+      <p class="ref">Nếu muốn một giáo trình miễn phí ở cùng trình độ, xem R. Poldrack, <a href="https://statsthinking21.github.io/statsthinking21-core-site/"><i>Statistical Thinking for the 21st Century</i></a>, các chương về tóm tắt dữ liệu và về lấy mẫu.</p>
+
+      <h2 id="plan"><span class="n">C</span>Giảng dạy buổi này</h2>
+      <p class="sub2">Kế hoạch giảng dạy (teaching plan) ba giờ dành cho giảng viên</p>
+      <p class="cap"><b>Bảng 5.</b> Phân bổ thời gian gợi ý cho Buổi 1.</p>
+      <div class="tbl"><table>
+        <tr><th>Thời gian</th><th>Nội dung</th><th>Hoạt động</th></tr>
+        <tr><td class="when">0:00–0:30</td><td>Mục 1–3: biến thiên, loại dữ liệu, vẽ biểu đồ</td><td>Mỗi sinh viên cân hoặc đo một thứ gì đó mười lần (đồng xu, mạch, nước hút bằng pipet); phân loại các biến trong một bài báo đã xuất bản</td></tr>
+        <tr><td class="when">0:30–1:15</td><td>Mục 4–6: giá trị trung tâm, độ phân tán, CV, hình dạng</td><td>Tính tay SD với Bảng 2; vẽ biểu đồ hộp trên giấy</td></tr>
+        <tr><td class="when">1:15–1:25</td><td colspan="2">Nghỉ giải lao</td></tr>
+        <tr><td class="when">1:25–2:05</td><td>Mục 7: xác suất và xét nghiệm chẩn đoán</td><td>Sinh viên đoán PPV trước, rồi dựng cây đếm như Hình 3 theo cặp</td></tr>
+        <tr><td class="when">2:05–2:45</td><td>Mục 8–9: quần thể, mẫu, SE, CI</td><td>Chạy mô phỏng lấy mẫu trong R và so sánh trung bình mẫu của cả lớp</td></tr>
+        <tr><td class="when">2:45–3:00</td><td>Tổng kết</td><td>Câu hỏi cuối buổi (exit question): "trung bình ± SD hay trung bình ± SE, và vì sao?"</td></tr>
+      </table></div>
+
+      <nav class="post-nav" aria-label="Bài viết khác">
+        <a class="btn g" href="../blog.html">← Tất cả bài viết</a>
+        <a class="next" href="stats-2-experiments-and-tests-vi.html"><span>Phần 2</span>Thiết kế thí nghiệm và chọn phép kiểm định</a>
+      </nav>
+    </article>
+  </div>
+</main>
+
+<footer class="wrap site">
+  <span>© 2026 Nguyen Manh Son</span>
+  <span><a href="mailto:research.nguyenmson276@gmail.com">research.nguyenmson276@gmail.com</a></span>
+</footer>
+</body>
+</html>

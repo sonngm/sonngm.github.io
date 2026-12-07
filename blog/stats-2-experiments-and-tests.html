@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Designing experiments and choosing a test · Nguyen Manh Son</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+<link rel="stylesheet" href="../assets/site.css">
+<script defer src="../assets/post.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Son<span>NM</span></a>
+    <nav class="site" aria-label="Main">
+      <a href="../index.html">Home</a><a href="../publications.html">Publications</a><a href="../talks.html">Talks</a><a href="../open-source.html">Projects</a><a href="../blog.html" aria-current="page">Blog</a><a href="../cv.html">CV</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <header class="post-head">
+    <p class="kicker">Statistics for life sciences · Part 2 of 3</p>
+    <h1>Designing experiments and choosing a test</h1>
+    <p class="subtitle">Randomised experiments, the logic of p-values, errors and power, multiple testing, and a map for picking the right test</p>
+    <div class="meta"><span>Dec 2026</span><span>18 min read</span><span>Level: no background needed</span><a class="lang" href="stats-2-experiments-and-tests-vi.html" hreflang="vi" lang="vi">Đọc bản tiếng Việt</a></div>
+    <nav class="series" aria-label="Series">
+      <p class="lab">Statistics for pharmacy and biology students · 3 sessions</p>
+      <ol><li><a href="stats-1-from-zero.html"><b>Part 1</b>Statistics from zero</a></li><li><span class="cur" aria-current="page"><b>Part 2</b>Designing experiments and choosing a test</span></li><li><a href="stats-3-anova.html"><b>Part 3</b>ANOVA and its relatives</a></li></ol>
+    </nav>
+  </header>
+
+  <div class="doc">
+    <nav class="toc" aria-label="Contents">
+      <details>
+        <summary>Contents</summary>
+        <ol><li><a href="#observe"><span class="n">01</span>Watching vs intervening</a></li><li><a href="#design"><span class="n">02</span>Four pillars</a></li><li><a href="#logic"><span class="n">03</span>Hypothesis tests</a></li><li><a href="#ttest"><span class="n">04</span>Worked t-test</a></li><li><a href="#paired"><span class="n">05</span>Paired data</a></li><li><a href="#chisq"><span class="n">06</span>Chi-square test</a></li><li><a href="#errors"><span class="n">07</span>Errors and power</a></li><li><a href="#multiple"><span class="n">08</span>Multiple testing</a></li><li><a href="#choose"><span class="n">09</span>Choosing a test</a></li><li><a href="#report"><span class="n">10</span>Reporting</a></li><li><a href="#r"><span class="n">11</span>Try it in R</a></li><li><a href="#sources"><span class="n">A</span>Sources</a></li><li><a href="#plan"><span class="n">B</span>Teaching plan</a></li></ol>
+      </details>
+    </nav>
+
+    <article class="post">
+      <div class="card tldr">
+        <p class="lab">The short version</p>
+        <ul>
+          <li>Only a randomised experiment can show that a treatment causes an effect. Observational data show associations, which confounders can create.</li>
+          <li>A good experiment has a control group, random allocation, blinding and enough replicates. Most failures come from skipping one of the four.</li>
+          <li>A hypothesis test asks: if the treatment did nothing, how surprising would data like mine be? That surprise is the p-value.</li>
+          <li>Tests make two kinds of error. Power, the chance of detecting a real effect, depends mostly on sample size and must be planned before the experiment.</li>
+          <li>Three questions pick the test: what type is the outcome, how many groups and are they paired, and do the assumptions hold?</li>
+        </ul>
+      </div>
+
+      <aside class="callout">
+        <p class="lab">In this session you will learn to</p>
+        <p>tell an experiment from an observational study, design a simple randomised trial, explain a p-value correctly, run and interpret a t-test, a paired t-test and a chi-square test, estimate the sample size you need, recognise p-hacking, and choose the right test for a given study.</p>
+      </aside>
+
+      <h2 id="observe"><span class="n">01</span>Watching versus intervening</h2>
+      <p class="sub2">Why association is not causation</p>
+      <p>Suppose a survey finds that people who take vitamin supplements have fewer heart attacks. Do supplements protect the heart? Not necessarily. People who choose to take supplements also tend to exercise more, smoke less and see a doctor more often. Any of these could explain the difference. A variable that influences both the "treatment" and the outcome is a <b>confounder</b>.</p>
+      <p>In an <b>observational study</b> the researcher records what people already do. In an <b>experiment</b> the researcher decides who gets what. Only the second can separate the effect of the treatment from everything that comes with choosing it. Observational studies are still valuable, for rare outcomes, long time spans, or exposures it would be unethical to assign such as smoking, but their conclusions must be phrased as associations.</p>
+
+      <h2 id="design"><span class="n">02</span>Four pillars of a good experiment</h2>
+      <p class="sub2">Control, randomisation, blinding, replication</p>
+      <p>Imagine testing a new antihypertensive. Figure 1 shows the design of a randomised controlled trial (RCT), the gold standard in clinical research and the template for most lab experiments.</p>
+      <figure>
+        <div class="fig-scroll">
+          <div class="key" aria-label="Colour legend">
+            <span><i class="sw a"></i>The step that makes it causal</span>
+            <span><i class="sw d"></i>Treatment arm</span>
+            <span><i class="sw s"></i>Control arm</span>
+            <span><i class="sw n"></i>Ordinary step</span>
+          </div>
+          <svg class="dg" viewBox="0 0 960 200" role="img" aria-label="A randomised controlled trial: eligible patients give consent and a baseline measurement, are randomised into a drug group and a placebo group of 8 each, and the outcome is measured blind in both groups.">
+            <defs>
+              <marker id="s2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+            </defs>
+            <rect class="box" x="16" y="72" width="150" height="56" rx="6"/>
+            <text class="tt" x="91" y="96" text-anchor="middle">Eligible patients</text>
+            <text class="sub" x="91" y="114" text-anchor="middle">inclusion criteria</text>
+            <line class="e" x1="166" y1="100" x2="194" y2="100" marker-end="url(#s2a)"/>
+            <rect class="box" x="196" y="72" width="150" height="56" rx="6"/>
+            <text class="tt" x="271" y="96" text-anchor="middle">Consent, baseline</text>
+            <text class="sub" x="271" y="114" text-anchor="middle">BP before treatment</text>
+            <line class="e" x1="346" y1="100" x2="374" y2="100" marker-end="url(#s2a)"/>
+            <rect class="ba" x="376" y="72" width="150" height="56" rx="6"/>
+            <text class="tt on" x="451" y="96" text-anchor="middle">Randomise</text>
+            <text class="on" x="451" y="114" text-anchor="middle">chance, not choice</text>
+            <line class="e" x1="526" y1="100" x2="546" y2="100"/>
+            <line class="e" x1="546" y1="44" x2="546" y2="156"/>
+            <line class="e" x1="546" y1="44" x2="574" y2="44" marker-end="url(#s2a)"/>
+            <line class="e" x1="546" y1="156" x2="574" y2="156" marker-end="url(#s2a)"/>
+            <rect class="bd" x="576" y="16" width="160" height="56" rx="6"/>
+            <text class="tt" x="656" y="40" text-anchor="middle">Drug group</text>
+            <text class="sub" x="656" y="58" text-anchor="middle">n = 8</text>
+            <rect class="bs" x="576" y="128" width="160" height="56" rx="6"/>
+            <text class="tt" x="656" y="152" text-anchor="middle">Placebo group</text>
+            <text class="sub" x="656" y="170" text-anchor="middle">n = 8, identical pill</text>
+            <line class="e" x1="736" y1="44" x2="756" y2="44"/>
+            <line class="e" x1="736" y1="156" x2="756" y2="156"/>
+            <line class="e" x1="756" y1="44" x2="756" y2="156"/>
+            <line class="e" x1="756" y1="100" x2="784" y2="100" marker-end="url(#s2a)"/>
+            <rect class="box" x="786" y="72" width="158" height="56" rx="6"/>
+            <text class="tt" x="865" y="96" text-anchor="middle">Blinded outcome</text>
+            <text class="sub" x="865" y="114" text-anchor="middle">BP drop at week 8</text>
+          </svg>
+        </div>
+        <figcaption><b>Figure 1.</b> A randomised controlled trial. Randomisation, in solid violet, is what lets us read the difference between the two arms as an effect of the drug.</figcaption>
+      </figure>
+      <ol class="steps">
+        <li><b>Control.</b> A comparison group that receives everything except the active ingredient: a placebo pill, a vehicle injection, untreated cells. Without it, you cannot tell the drug from the passage of time, the attention of the staff, or regression to the mean.</li>
+        <li><b>Randomisation.</b> Allocation by a random number, not by the researcher. It balances confounders between groups on average, including the ones nobody thought to measure. In animal work this means randomising which cage or mouse gets which dose, not giving the first mice caught to the treatment group.</li>
+        <li><b>Blinding.</b> Patients, and ideally the people who measure the outcome, do not know who got what. Expectations change both symptoms and measurements.</li>
+        <li><b>Replication.</b> Enough independent units in each group to see an effect through the noise. Note the word independent: three wells from one culture flask are one biological replicate measured three times, not three replicates.</li>
+      </ol>
+      <aside class="callout">
+        <p class="lab">The idea underneath: potential outcomes</p>
+        <p>Each patient has two possible outcomes, one if treated and one if not, but we only ever see one of them. The individual effect is unknowable. Randomisation makes the two groups alike on average, so the difference between group averages estimates the average effect of the treatment.</p>
+      </aside>
+
+      <h2 id="logic"><span class="n">03</span>The logic of a hypothesis test</h2>
+      <p class="sub2">Assume nothing happened, then measure the surprise</p>
+      <p>A hypothesis test is a proof by contradiction that allows for chance. It always has the same four steps:</p>
+      <ol class="steps">
+        <li>State the <b>null hypothesis</b> \(H_0\): the treatment has no effect (the two group means are equal). State the <b>alternative</b> \(H_1\): they differ.</li>
+        <li>Summarise the data in a <b>test statistic</b> that grows as the data move away from \(H_0\).</li>
+        <li>Compute the <b>p-value</b>: the probability of a test statistic at least as extreme as the one observed, <i>if \(H_0\) were true</i>.</li>
+        <li>Compare it with a threshold \(\alpha\) fixed in advance, usually 0.05. If \(p &lt; \alpha\), reject \(H_0\) and call the result statistically significant.</li>
+      </ol>
+      <aside class="callout warn">
+        <p class="lab">What a p-value is not</p>
+        <p>It is not the probability that \(H_0\) is true, and \(1 - p\) is not the probability that the drug works. It is a statement about the data assuming \(H_0\), exactly the \(P(A \mid B)\) versus \(P(B \mid A)\) trap from Part 1. A small p-value also says nothing about whether the effect is large enough to matter.</p>
+      </aside>
+
+      <h2 id="ttest"><span class="n">04</span>Worked example: drug versus placebo</h2>
+      <p class="sub2">A two-sample t-test, by hand and by shuffling</p>
+      <p>Sixteen patients are randomised as in Figure 1. The outcome is the drop in systolic blood pressure after 8 weeks, in mmHg.</p>
+      <p class="cap"><b>Table 1.</b> Drop in systolic blood pressure (mmHg), invented data.</p>
+      <div class="tbl"><table>
+        <tr><th>Group</th><th>Values</th><th>Mean</th><th>SD</th></tr>
+        <tr><td><b>Drug</b> (n = 8)</td><td class="num">12, 15, 9, 14, 18, 11, 13, 16</td><td class="num">13.5</td><td class="num">2.88</td></tr>
+        <tr><td><b>Placebo</b> (n = 8)</td><td class="num">5, 8, 3, 10, 6, 4, 9, 7</td><td class="num">6.5</td><td class="num">2.45</td></tr>
+      </table></div>
+      <p>The drug group dropped 7.0 mmHg more on average. Is that more than chance? The two-sample \(t\) statistic divides the difference by its standard error, using the pooled SD \(s_p\) of both groups:</p>
+      \[ s_p = \sqrt{\frac{(n_1-1)s_1^2 + (n_2-1)s_2^2}{n_1+n_2-2}} = \sqrt{\frac{7(2.88^2) + 7(2.45^2)}{14}} = 2.67 \tag{1} \]
+      <div class="eq main">
+        <p class="lab">Two-sample t statistic</p>
+        \[ t = \frac{\bar{x}_1 - \bar{x}_2}{s_p\sqrt{\frac{1}{n_1} + \frac{1}{n_2}}} = \frac{13.5 - 6.5}{2.67 \times 0.5} = 5.24 \tag{2} \]
+      </div>
+      <p>With \(n_1 + n_2 - 2 = 14\) degrees of freedom, a \(t\) of 5.24 gives \(p = 0.00013\). If the drug did nothing, a difference this large would turn up about once in 8,000 trials. We reject \(H_0\). The 95% CI for the difference is 4.1 to 9.9 mmHg, which is the more useful result: it says how big the effect plausibly is.</p>
+      <p><b>The same answer without formulas.</b> If the drug does nothing, the labels "drug" and "placebo" are arbitrary, and any split of the 16 numbers into two groups of 8 was equally likely. There are 12,870 such splits. Computing the difference in means for every one of them and counting how many are at least as extreme as 7.0 (in either direction) gives \(p = 0.00047\). This <b>permutation test</b> makes no assumption about normality, and it shows what a p-value really is: the share of "no effect" worlds that look like ours.</p>
+      <p><b>Effect size.</b> The difference divided by the pooled SD, \(d = 7.0 / 2.67 = 2.6\), is <b>Cohen's d</b>. Values around 0.2, 0.5 and 0.8 are conventionally called small, medium and large, so this invented drug is unrealistically strong. Real trials rarely see effects this clean.</p>
+
+      <h2 id="paired"><span class="n">05</span>Paired data: the same patients twice</h2>
+      <p class="sub2">Why the design changes the test, and the answer</p>
+      <p>Many pharmacy studies measure the same subjects twice: before and after treatment, left eye and right eye, or two formulations given to each volunteer in a crossover study. Eight patients with type 2 diabetes have their fasting glucose measured before and after 4 weeks on a new regimen.</p>
+      <p class="cap"><b>Table 2.</b> Fasting glucose (mmol/L) before and after 4 weeks, invented data.</p>
+      <div class="tbl"><table>
+        <tr><th>Patient</th><td class="num">1</td><td class="num">2</td><td class="num">3</td><td class="num">4</td><td class="num">5</td><td class="num">6</td><td class="num">7</td><td class="num">8</td></tr>
+        <tr><td><b>Before</b></td><td class="num">9.8</td><td class="num">11.2</td><td class="num">8.7</td><td class="num">10.5</td><td class="num">12.1</td><td class="num">9.4</td><td class="num">10.9</td><td class="num">11.6</td></tr>
+        <tr><td><b>After</b></td><td class="num">9.1</td><td class="num">10.4</td><td class="num">8.5</td><td class="num">9.6</td><td class="num">11.0</td><td class="num">9.0</td><td class="num">10.1</td><td class="num">10.7</td></tr>
+        <tr><td><b>Drop \(d_i\)</b></td><td class="num">0.7</td><td class="num">0.8</td><td class="num">0.2</td><td class="num">0.9</td><td class="num">1.1</td><td class="num">0.4</td><td class="num">0.8</td><td class="num">0.9</td></tr>
+      </table></div>
+      <p>The <b>paired t-test</b> works on the eight differences alone. Their mean is \(\bar{d} = 0.725\) mmol/L and their SD is \(s_d = 0.29\) mmol/L, so</p>
+      <div class="eq main">
+        <p class="lab">Paired t statistic</p>
+        \[ t = \frac{\bar{d}}{s_d/\sqrt{n}} = \frac{0.725}{0.29/\sqrt{8}} = 7.03, \qquad df = n - 1 = 7, \tag{3} \]
+      </div>
+      <p>which gives \(p = 0.0002\) and a 95% CI for the mean drop of 0.48 to 0.97 mmol/L.</p>
+      <p>Now analyse the same 16 numbers <i>wrongly</i>, as if "before" and "after" were two separate groups of patients. The two-sample t-test gives \(t = 1.40\), \(p = 0.18\): no significant change. Same data, opposite conclusion. The reason is visible in Table 2. Patients differ a lot from each other (glucose ranges from 8.7 to 12.1 before treatment), but every one of them dropped, by a fairly consistent amount. The unpaired test treats the large patient-to-patient differences as noise and the drop disappears in it. The paired test removes those differences by comparing each patient with themselves.</p>
+      <aside class="callout">
+        <p class="lab">The non-parametric version</p>
+        <p>The Wilcoxon signed-rank test uses only the signs and ranks of the differences. Here all eight drops are positive, which gives \(p = 2/256 = 0.0078\), the smallest p-value this test can produce with eight pairs.</p>
+      </aside>
+      <aside class="callout warn">
+        <p class="lab">Paired is not the same as controlled</p>
+        <p>The paired test shows that glucose fell. It cannot show that the regimen made it fall: diet, season, extra attention from staff or regression to the mean could all contribute. A randomised design with a control arm, or a crossover design in which each patient also receives placebo, answers the causal question.</p>
+      </aside>
+
+      <h2 id="chisq"><span class="n">06</span>Categorical outcomes: the chi-square test</h2>
+      <p class="sub2">Comparing proportions instead of means</p>
+      <p>When the outcome is a category, such as cured or not cured, there is no mean to compare. Instead we compare proportions. In a trial of two antibiotics, 31 of 40 patients on A are cured and 22 of 40 on B.</p>
+      <p class="cap"><b>Table 3.</b> Observed counts, with the counts expected under \(H_0\) in brackets.</p>
+      <div class="tbl"><table>
+        <tr><th></th><th>Antibiotic A</th><th>Antibiotic B</th><th>Total</th></tr>
+        <tr><td><b>Cured</b></td><td class="num">31 (26.5)</td><td class="num">22 (26.5)</td><td class="num">53</td></tr>
+        <tr><td><b>Not cured</b></td><td class="num">9 (13.5)</td><td class="num">18 (13.5)</td><td class="num">27</td></tr>
+        <tr><td><b>Total</b></td><td class="num">40</td><td class="num">40</td><td class="num">80</td></tr>
+      </table></div>
+      <p>If the antibiotics were equally good, the overall cure rate of 53/80 would apply to both, so we would expect \(40 \times 53/80 = 26.5\) cures in each group. The <b>chi-square statistic</b> adds up how far each observed count \(O\) is from its expected count \(E\):</p>
+      <div class="eq main">
+        <p class="lab">Chi-square statistic</p>
+        \[ \chi^2 = \sum \frac{(O - E)^2}{E} = \frac{4.5^2}{26.5} + \frac{4.5^2}{26.5} + \frac{4.5^2}{13.5} + \frac{4.5^2}{13.5} = 4.53, \tag{4} \]
+      </div>
+      <p>with 1 degree of freedom for a 2 × 2 table, giving \(p = 0.033\). The cure rates are 77.5% and 55%, a difference of 22.5 percentage points with a 95% CI of 2.4 to 42.6 points.</p>
+      <p>That looks like a clear result, but look closer. Fisher's exact test, which does not rely on the chi-square approximation, gives \(p = 0.058\), and the chi-square test with Yates' continuity correction gives \(p = 0.059\). Three reasonable methods land on both sides of 0.05. The honest summary is the effect and its interval: A probably cures more patients, but the data are compatible with anything from a tiny advantage to a very large one. This is why the analysis method belongs in the protocol, and why 0.05 is a convention, not a cliff.</p>
+      <aside class="callout">
+        <p class="lab">Which categorical test?</p>
+        <p>Use the chi-square test when every expected count is at least 5, and Fisher's exact test when any is smaller (common in toxicology and rare adverse events). For paired yes/no data, such as the same patients tested by two diagnostic methods, use McNemar's test.</p>
+      </aside>
+
+      <h2 id="errors"><span class="n">07</span>Two kinds of error, and power</h2>
+      <p class="sub2">Plan the sample size before you collect data</p>
+      <p>A test can go wrong in two ways:</p>
+      <p class="cap"><b>Table 4.</b> The four possible outcomes of a test.</p>
+      <div class="tbl"><table>
+        <tr><th></th><th>\(H_0\) true: no real effect</th><th>\(H_0\) false: real effect</th></tr>
+        <tr><td><b>Reject \(H_0\)</b></td><td><b>Type I error</b> (false positive), probability \(\alpha\)</td><td>correct: detection, probability = <b>power</b></td></tr>
+        <tr><td><b>Keep \(H_0\)</b></td><td>correct</td><td><b>Type II error</b> (false negative), probability \(\beta = 1 - \text{power}\)</td></tr>
+      </table></div>
+      <p>\(\alpha\) is set by you, usually 5%. Power is usually targeted at 80%, and it depends on three things: the size of the effect, the noise (SD), and the sample size. Using R's <code>power.t.test</code> for a two-group comparison at \(\alpha = 0.05\):</p>
+      <ul>
+        <li>with 8 patients per group and a true effect of one SD (\(d = 1\)), power is only <b>46%</b>; a real effect would be missed more often than found;</li>
+        <li>reaching 80% power for \(d = 1\) needs <b>17</b> per group;</li>
+        <li>for a medium effect, \(d = 0.5\), it needs <b>64</b> per group.</li>
+      </ul>
+      <p>An underpowered study is not just weak; when it does find a "significant" result, the estimated effect is likely to be exaggerated. Ethics committees for both human and animal research expect a sample-size calculation for exactly this reason.</p>
+      <aside class="callout">
+        <p class="lab">One-sided or two-sided?</p>
+        <p>A two-sided test asks "is there a difference in either direction?". A one-sided test only looks for an effect in one direction and is easier to pass. Use one-sided only if an effect in the other direction would be treated exactly like no effect, and decide before seeing the data. When in doubt, use two-sided.</p>
+      </aside>
+
+      <h2 id="multiple"><span class="n">08</span>Multiple testing and p-hacking</h2>
+      <p class="sub2">Test enough things and something will be significant</p>
+      <p>At \(\alpha = 0.05\), each test of a true null has a 1 in 20 chance of a false positive. Run 20 independent tests where nothing is going on, and the chance of at least one "significant" result is</p>
+      \[ 1 - 0.95^{20} = 0.64 . \tag{5} \]
+      <p>This is the <b>family-wise error rate</b>. It is how p-hacking works, often without bad intent: measure ten biomarkers, try three time points, drop an "outlier", analyse men and women separately, and report the comparison that crossed 0.05. The simplest correction is <b>Bonferroni</b>: with \(m\) tests, require \(p &lt; \alpha/m\), here \(0.05/20 = 0.0025\). Better still, name one primary outcome before the study starts and register the analysis plan.</p>
+
+      <h2 id="choose"><span class="n">09</span>Choosing the right test</h2>
+      <p class="sub2">Three questions narrow it down</p>
+      <ol class="steps">
+        <li><b>What type is the outcome?</b> Numerical (weight, concentration), categorical (cured or not), or a relationship between two numerical variables?</li>
+        <li><b>How many groups, and are they independent or paired?</b> Paired means the same subject is measured twice (before and after) or subjects are matched in pairs.</li>
+        <li><b>Do the assumptions of the standard (parametric) test hold?</b> Mainly: roughly normal data or residuals, similar spread in each group, independent units. If not, use the non-parametric alternative, which works on ranks.</li>
+      </ol>
+      <p class="cap"><b>Table 5.</b> A map of the common tests.</p>
+      <div class="tbl"><table>
+        <tr><th>Outcome</th><th>Design</th><th>Standard test</th><th>Alternative (assumptions fail, small counts)</th></tr>
+        <tr><td>Numerical</td><td>1 group vs a fixed value</td><td>one-sample t-test</td><td>Wilcoxon signed-rank</td></tr>
+        <tr><td>Numerical</td><td>2 independent groups</td><td>two-sample t-test (Welch if SDs differ)</td><td>Mann–Whitney U</td></tr>
+        <tr><td>Numerical</td><td>2 paired measurements</td><td>paired t-test</td><td>Wilcoxon signed-rank</td></tr>
+        <tr><td>Numerical</td><td>3 or more independent groups</td><td>one-way ANOVA (Part 3)</td><td>Kruskal–Wallis</td></tr>
+        <tr><td>Numerical</td><td>3 or more repeated measurements</td><td>repeated-measures ANOVA</td><td>Friedman</td></tr>
+        <tr><td>Numerical</td><td>two factors at once</td><td>two-way ANOVA</td><td>(usually a model on ranks or a GLM)</td></tr>
+        <tr><td>Categorical</td><td>2 or more independent groups</td><td>chi-square test</td><td>Fisher's exact test (small counts)</td></tr>
+        <tr><td>Categorical</td><td>2 paired measurements</td><td>McNemar's test</td><td>(exact McNemar)</td></tr>
+        <tr><td>Two numerical variables</td><td>association</td><td>Pearson correlation, linear regression</td><td>Spearman correlation</td></tr>
+      </table></div>
+      <p><b>Checking normality.</b> For small samples, plot the data (dot plot, box plot, or a Q–Q plot of the residuals, where normal data fall close to a straight line) rather than relying on a normality test. With 8 values per group a Shapiro–Wilk test will rarely reject anything; with 500 it rejects trivial departures that do not matter. The t-test is fairly robust to mild skew when groups are of similar size, but not to strong skew or outliers in small samples.</p>
+      <p>For the blood-pressure trial: numerical outcome, two independent groups, similar SDs and no obvious skew, so the two-sample t-test. Welch's version gives the same conclusion (\(p = 0.00014\)), and so does the Mann–Whitney test (\(p = 0.0005\)).</p>
+      <aside class="callout warn">
+        <p class="lab">Choose before you look</p>
+        <p>Pick the test from the design, ideally in the protocol. Running several tests and keeping the one with the smallest p-value is a form of multiple testing (Section 8).</p>
+      </aside>
+
+      <h2 id="report"><span class="n">10</span>Report more than a p-value</h2>
+      <p class="sub2">Effect, uncertainty, test, and n</p>
+      <p>A complete result gives the size of the effect, its confidence interval, the test used, the test statistic and the sample size. For our trial:</p>
+      <aside class="callout">
+        <p class="lab">Example write-up</p>
+        <p>Systolic blood pressure fell by 13.5 ± 2.9 mmHg (mean ± SD, n = 8) with the drug and 6.5 ± 2.4 mmHg with placebo, a difference of 7.0 mmHg (95% CI 4.1 to 9.9; two-sample t-test, t(14) = 5.24, p &lt; 0.001).</p>
+      </aside>
+      <p>The confidence interval and the test are two views of the same calculation. A two-sided test at \(\alpha = 0.05\) rejects \(H_0\) exactly when the 95% CI for the difference excludes zero. The interval adds what the p-value hides: how large the effect could plausibly be, in the units that matter to a patient or a regulator.</p>
+      <p>A non-significant result is reported the same way. "No significant difference (p = 0.30)" with a CI of −2 to +12 mmHg says the study could not rule out a large benefit; it is not evidence that the drug does nothing.</p>
+
+      <h2 id="r"><span class="n">11</span>Try it in R</h2>
+      <p class="sub2">The tests and the power calculation from this session</p>
+<pre data-lang="R"><code>drug    <- c(12, 15, 9, 14, 18, 11, 13, 16)
+placebo <- c(5, 8, 3, 10, 6, 4, 9, 7)
+
+t.test(drug, placebo, var.equal = TRUE)   # t = 5.24, df = 14, p = 0.00013, CI 4.13 to 9.87
+t.test(drug, placebo)                     # Welch: p = 0.00014
+wilcox.test(drug, placebo)                # Mann-Whitney: p = 0.0005
+
+# Permutation test: every way to split the 16 values into two groups of 8
+x <- c(drug, placebo); obs <- mean(drug) - mean(placebo)
+splits <- combn(16, 8)
+diffs  <- apply(splits, 2, function(i) mean(x[i]) - mean(x[-i]))
+mean(abs(diffs) >= abs(obs))              # 0.00047
+
+power.t.test(n = 8, delta = 1, sd = 1)$power       # 0.46
+power.t.test(power = 0.8, delta = 1, sd = 1)$n     # 16.7, so 17 per group
+power.t.test(power = 0.8, delta = 0.5, sd = 1)$n   # 63.8, so 64 per group
+
+before <- c(9.8, 11.2, 8.7, 10.5, 12.1, 9.4, 10.9, 11.6)
+after  <- c(9.1, 10.4, 8.5, 9.6, 11.0, 9.0, 10.1, 10.7)
+t.test(before, after, paired = TRUE)      # t = 7.03, df = 7, p = 0.0002
+t.test(before, after, var.equal = TRUE)   # wrong analysis: p = 0.18
+wilcox.test(before, after, paired = TRUE) # p = 0.0078
+
+cure <- matrix(c(31, 9, 22, 18), nrow = 2)   # columns: A, B
+chisq.test(cure, correct = FALSE)         # X-squared = 4.53, p = 0.033
+chisq.test(cure)$expected                 # 26.5 26.5 / 13.5 13.5
+fisher.test(cure)                         # p = 0.058
+prop.test(c(31, 22), c(40, 40), correct = FALSE)$conf.int   # 0.024 0.426</code></pre>
+
+      <h2 id="sources"><span class="n">A</span>Sources and further reading</h2>
+      <p class="sub2">Where this session comes from</p>
+      <p class="ref">The topics follow the hypothesis testing and experiments unit of Stanford's <a href="https://web.stanford.edu/class/stats60/">STATS 60</a> (p-values, error types, multiple testing, RCTs and potential outcomes, observational studies), rewritten with pharmacy and biology examples. The test map in Table 5 is standard biostatistics practice. Free reading at the same level: R. Poldrack, <a href="https://statsthinking21.github.io/statsthinking21-core-site/"><i>Statistical Thinking for the 21st Century</i></a>, the chapters on hypothesis testing and on effect sizes and statistical power.</p>
+
+      <h2 id="plan"><span class="n">B</span>Teaching this session</h2>
+      <p class="sub2">A three-hour plan for instructors</p>
+      <p class="cap"><b>Table 6.</b> Suggested timing for Session 2.</p>
+      <div class="tbl"><table>
+        <tr><th>Time</th><th>Content</th><th>Activity</th></tr>
+        <tr><td class="when">0:00–0:35</td><td>Sections 1–2: observation versus experiment, design</td><td>Find the confounder in three newspaper health claims; redesign one as an RCT</td></tr>
+        <tr><td class="when">0:35–1:20</td><td>Sections 3–5: hypothesis tests, t-test, paired data</td><td>Shuffle 16 cards labelled with Table 1's values to feel a permutation test; run the paired and unpaired analyses of Table 2</td></tr>
+        <tr><td class="when">1:20–1:30</td><td colspan="2">Break</td></tr>
+        <tr><td class="when">1:30–2:05</td><td>Sections 6–8: chi-square, errors and power, multiple testing</td><td>Compute expected counts for Table 3 by hand; power.t.test for a study the class designs</td></tr>
+        <tr><td class="when">2:05–2:45</td><td>Sections 9–10: choosing a test, reporting</td><td>Groups pick the test for short scenarios the lecturer sets, using Table 5, then present</td></tr>
+        <tr><td class="when">2:45–3:00</td><td>Recap</td><td>Exit question: "what does p = 0.03 mean, in one sentence?"</td></tr>
+      </table></div>
+
+      <nav class="post-nav" aria-label="More posts">
+        <a class="btn g" href="stats-1-from-zero.html">← Part 1</a>
+        <a class="next" href="stats-3-anova.html"><span>Part 3</span>ANOVA and its relatives</a>
+      </nav>
+    </article>
+  </div>
+</main>
+
+<footer class="wrap site">
+  <span>© 2026 Nguyen Manh Son</span>
+  <span><a href="mailto:research.nguyenmson276@gmail.com">research.nguyenmson276@gmail.com</a></span>
+</footer>
+</body>
+</html>

@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANOVA và các phương pháp liên quan · Nguyen Manh Son</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+<link rel="stylesheet" href="../assets/site.css">
+<script defer src="../assets/post.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Son<span>NM</span></a>
+    <nav class="site" aria-label="Main">
+      <a href="../index.html">Home</a><a href="../publications.html">Publications</a><a href="../talks.html">Talks</a><a href="../open-source.html">Projects</a><a href="../blog.html" aria-current="page">Blog</a><a href="../cv.html">CV</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <header class="post-head">
+    <p class="kicker">Thống kê cho khoa học sự sống · Phần 3/3</p>
+    <h1>ANOVA và các phương pháp liên quan</h1>
+    <p class="subtitle">So sánh từ ba nhóm trở lên: tự tính kiểm định F bằng tay, các giả định, kiểm định hậu kiểm, và những phương pháp nên dùng khi ANOVA không phù hợp</p>
+    <div class="meta"><span>Tháng 12, 2026</span><span>18 phút đọc</span><span>Trình độ: không cần kiến thức nền</span><a class="lang" href="stats-3-anova.html" hreflang="en" lang="en">Read in English</a></div>
+    <nav class="series" aria-label="Loạt bài">
+      <p class="lab">Thống kê cho sinh viên dược và sinh học · 3 buổi</p>
+      <ol><li><a href="stats-1-from-zero-vi.html"><b>Phần 1</b>Thống kê từ con số không</a></li><li><a href="stats-2-experiments-and-tests-vi.html"><b>Phần 2</b>Thiết kế thí nghiệm và chọn phép kiểm định</a></li><li><span class="cur" aria-current="page"><b>Phần 3</b>ANOVA và các phương pháp liên quan</span></li></ol>
+    </nav>
+  </header>
+
+  <div class="doc">
+    <nav class="toc" aria-label="Mục lục">
+      <details>
+        <summary>Mục lục</summary>
+        <ol><li><a href="#why"><span class="n">01</span>Vì sao không dùng t-test</a></li><li><a href="#idea"><span class="n">02</span>Ý tưởng</a></li><li><a href="#calc"><span class="n">03</span>Tính ANOVA bằng tay</a></li><li><a href="#assume"><span class="n">04</span>Các giả định</a></li><li><a href="#posthoc"><span class="n">05</span>Kiểm định hậu kiểm</a></li><li><a href="#family"><span class="n">06</span>Họ ANOVA</a></li><li><a href="#twoway"><span class="n">07</span>ANOVA hai yếu tố</a></li><li><a href="#model"><span class="n">08</span>Một mô hình tuyến tính</a></li><li><a href="#report"><span class="n">09</span>Viết báo cáo</a></li><li><a href="#r"><span class="n">10</span>Thực hành với R</a></li><li><a href="#next"><span class="n">A</span>Bước tiếp theo</a></li><li><a href="#sources"><span class="n">B</span>Tài liệu tham khảo</a></li><li><a href="#plan"><span class="n">C</span>Kế hoạch giảng dạy</a></li></ol>
+      </details>
+    </nav>
+
+    <article class="post">
+      <div class="card tldr">
+        <p class="lab">Tóm tắt nhanh</p>
+        <ul>
+          <li>Khi có từ ba nhóm trở lên, chạy t-test cho từng cặp sẽ làm tăng dương tính giả (false positive). ANOVA đặt trước một câu hỏi duy nhất: trung bình các nhóm có khác nhau hay không?</li>
+          <li>ANOVA trả lời bằng cách so sánh hai mức phân tán: các trung bình nhóm cách nhau bao xa, và từng cá thể cách trung bình nhóm của chính nó bao xa. Tỷ số của hai đại lượng này là thống kê F (F statistic).</li>
+          <li>F có ý nghĩa thống kê nghĩa là “không phải mọi trung bình đều bằng nhau”. Sau đó, kiểm định hậu kiểm (post-hoc test) như Tukey, Dunnett, Bonferroni cho biết nhóm nào khác nhóm nào.</li>
+          <li>Khi giả định bị vi phạm hoặc thiết kế khác đi, một phương pháp “họ hàng” sẽ thay thế: Welch ANOVA, Kruskal–Wallis, ANOVA đo lặp lại, Friedman, ANOVA hai yếu tố, ANCOVA.</li>
+          <li>Tất cả đều là mô hình tuyến tính (linear model). t-test là ANOVA với hai nhóm, còn ANOVA là hồi quy (regression) trên nhãn nhóm.</li>
+        </ul>
+      </div>
+
+      <aside class="callout">
+        <p class="lab">Trong buổi này, bạn sẽ học cách</p>
+        <p>giải thích vì sao cần ANOVA, tự tính bảng ANOVA một yếu tố bằng tay, kiểm tra các giả định, chạy và đọc kết quả kiểm định hậu kiểm, tự tính kiểm định Kruskal–Wallis bằng tay, phân tích và diễn giải một thiết kế hai yếu tố có tương tác, chọn đúng phương pháp trong họ ANOVA cho từng thiết kế, và viết báo cáo kết quả.</p>
+      </aside>
+
+      <h2 id="why"><span class="n">01</span>Vì sao không chạy luôn nhiều t-test?</h2>
+      <p class="sub2">Mỗi phép so sánh thêm vào là thêm một cơ hội cho dương tính giả</p>
+      <p>Một nhà dược lý cho chuột đái tháo đường dùng dung môi đối chứng (vehicle), liều thấp hoặc liều cao của một cao chiết thực vật, mỗi nhóm sáu con, rồi đo đường huyết lúc đói (fasting glucose). Ba nhóm nghĩa là có ba cặp so sánh. Giả sử mỗi t-test dùng \(\alpha = 0.05\) và cao chiết thực ra không có tác dụng. Khi đó, xác suất để ít nhất một phép so sánh ra kết quả “có ý nghĩa” vào khoảng</p>
+      \[ 1 - 0.95^{3} = 0.14 , \tag{1} \]
+      <p>gần gấp ba mức 5% mà ta định chấp nhận (đây là tỷ lệ sai lầm toàn họ, family-wise error rate – FWER, đã gặp ở Phần 2). Với năm nhóm thì có mười cặp, và con số này vượt quá 40%. <b>Phân tích phương sai</b> (analysis of variance, ANOVA) tránh được vấn đề này bằng cách kiểm định tất cả các nhóm cùng lúc, với một giả thuyết không (null hypothesis) duy nhất. Đối thuyết là có ít nhất một trung bình khác các trung bình còn lại:</p>
+      \[ H_0: \mu_1 = \mu_2 = \cdots = \mu_k \qquad H_1: \text{at least one mean differs.} \tag{2} \]
+
+      <h2 id="idea"><span class="n">02</span>Ý tưởng: so sánh hai kiểu phân tán</h2>
+      <p class="sub2">Giữa các nhóm và trong nhóm</p>
+      <p>Hình 1 biểu diễn dữ liệu của thí nghiệm trên chuột. Mỗi chấm là một con chuột, các đường liền là trung bình từng nhóm, còn đường nét đứt là trung bình của cả 18 con.</p>
+      <figure>
+        <div class="fig-scroll">
+          <svg class="dg" viewBox="0 0 900 330" role="img" aria-label="Biểu đồ dải đường huyết lúc đói của ba nhóm, mỗi nhóm sáu chuột. Trung bình nhóm giảm từ 11.97 mmol/L ở nhóm đối chứng xuống 10.23 ở nhóm liều thấp và 8.63 ở nhóm liều cao; chuột trong mỗi nhóm nằm sát trung bình của nhóm mình.">
+<line class="e" x1="90" y1="30" x2="90" y2="290"/>
+<line class="e" x1="85" y1="268.3" x2="90" y2="268.3"/><text class="sub" x="78" y="272.3" text-anchor="end">8</text>
+<line class="e" x1="85" y1="225" x2="90" y2="225"/><text class="sub" x="78" y="229" text-anchor="end">9</text>
+<line class="e" x1="85" y1="181.7" x2="90" y2="181.7"/><text class="sub" x="78" y="185.7" text-anchor="end">10</text>
+<line class="e" x1="85" y1="138.3" x2="90" y2="138.3"/><text class="sub" x="78" y="142.3" text-anchor="end">11</text>
+<line class="e" x1="85" y1="95" x2="90" y2="95"/><text class="sub" x="78" y="99" text-anchor="end">12</text>
+<line class="e" x1="85" y1="51.7" x2="90" y2="51.7"/><text class="sub" x="78" y="55.7" text-anchor="end">13</text>
+<text class="sub" x="24" y="160.0" text-anchor="middle" transform="rotate(-90 24 160.0)">đường huyết (mmol/L)</text>
+<line class="mk d" x1="90" y1="169.6" x2="760" y2="169.6"/><text class="sub" x="764" y="173.6">TB chung 10.28</text>
+<circle class="dot" cx="196" cy="147" r="6"/>
+<circle class="dot" cx="208" cy="129.7" r="6"/>
+<circle class="dot" cx="220" cy="99.3" r="6"/>
+<circle class="dot" cx="232" cy="82" r="6"/>
+<circle class="dot" cx="244" cy="73.3" r="6"/>
+<circle class="dot" cx="226" cy="47.3" r="6"/>
+<line class="mk" x1="170" y1="96.4" x2="270" y2="96.4"/>
+<text class="lbl" x="276" y="100.4">11.97</text>
+<text class="tt" x="220" y="318" text-anchor="middle">Đối chứng</text>
+<circle class="dot" cx="416" cy="207.7" r="6"/>
+<circle class="dot" cx="428" cy="190.3" r="6"/>
+<circle class="dot" cx="440" cy="177.3" r="6"/>
+<circle class="dot" cx="452" cy="160" r="6"/>
+<circle class="dot" cx="464" cy="155.7" r="6"/>
+<circle class="dot" cx="446" cy="138.3" r="6"/>
+<line class="mk" x1="390" y1="171.6" x2="490" y2="171.6"/>
+<text class="lbl" x="496" y="175.6">10.23</text>
+<text class="tt" x="440" y="318" text-anchor="middle">Liều thấp</text>
+<circle class="dot" cx="636" cy="277" r="6"/>
+<circle class="dot" cx="648" cy="259.7" r="6"/>
+<circle class="dot" cx="660" cy="246.7" r="6"/>
+<circle class="dot" cx="672" cy="229.3" r="6"/>
+<circle class="dot" cx="684" cy="220.7" r="6"/>
+<circle class="dot" cx="666" cy="212" r="6"/>
+<line class="mk" x1="610" y1="240.9" x2="710" y2="240.9"/>
+<text class="lbl" x="716" y="244.9">8.63</text>
+<text class="tt" x="660" y="318" text-anchor="middle">Liều cao</text>
+          </svg>
+        </div>
+        <figcaption><b>Hình 1.</b> Đường huyết lúc đói ở ba nhóm, mỗi nhóm sáu chuột (dữ liệu giả định). Các trung bình nhóm (đường liền) cách xa nhau so với mức phân tán của chuột quanh trung bình nhóm mình. Chính sự tương phản đó là điều ANOVA đo lường.</figcaption>
+      </figure>
+      <p>Có thể thấy hai nguồn biến thiên (variation):</p>
+      <ul>
+        <li><b>Giữa các nhóm (between groups):</b> mỗi trung bình nhóm cách trung bình chung (grand mean) bao xa. Nếu cao chiết có tác dụng, phần này sẽ lớn.</li>
+        <li><b>Trong nhóm (within groups):</b> mỗi con chuột cách trung bình nhóm của nó bao xa. Đây là nhiễu sinh học và nhiễu đo lường, luôn tồn tại dù cao chiết có tác dụng hay không.</li>
+      </ul>
+      <p>Nếu \(H_0\) đúng, các trung bình nhóm khác nhau chỉ do nhiễu, nên mức phân tán giữa các nhóm sẽ xấp xỉ mức phân tán trong nhóm. ANOVA lấy tỷ số của hai đại lượng này. Tỷ số gần 1 là điều mà ngẫu nhiên vẫn tạo ra; tỷ số lớn là bằng chứng cho một khác biệt thật. Dù tên gọi là “phân tích phương sai”, ANOVA là kiểm định về trung bình: nó dùng phương sai (variance) để so sánh các trung bình.</p>
+
+      <h2 id="calc"><span class="n">03</span>Ví dụ: tính bảng ANOVA bằng tay</h2>
+      <p class="sub2">Tổng bình phương, trung bình bình phương và F</p>
+      <p class="cap"><b>Bảng 1.</b> Đường huyết lúc đói (mmol/L) sau 4 tuần, mỗi nhóm sáu chuột, dữ liệu giả định.</p>
+      <div class="tbl"><table>
+        <tr><th>Nhóm</th><th>Giá trị</th><th>Trung bình</th><th>SD</th></tr>
+        <tr><td><b>Đối chứng</b></td><td class="num">11.2, 12.5, 10.8, 13.1, 11.9, 12.3</td><td class="num">11.97</td><td class="num">0.85</td></tr>
+        <tr><td><b>Liều thấp</b></td><td class="num">10.1, 9.8, 11.0, 10.5, 9.4, 10.6</td><td class="num">10.23</td><td class="num">0.58</td></tr>
+        <tr><td><b>Liều cao</b></td><td class="num">8.2, 9.1, 7.8, 8.9, 8.5, 9.3</td><td class="num">8.63</td><td class="num">0.57</td></tr>
+      </table></div>
+      <p>Trung bình chung của cả 18 giá trị là \(\bar{x} = 10.28\). Với \(k = 3\) nhóm, mỗi nhóm \(n = 6\) (tổng cộng \(N = 18\)):</p>
+      <p><b>Tổng bình phương giữa các nhóm</b> (between-group sum of squares): bình phương khoảng cách từ mỗi trung bình nhóm đến trung bình chung, có trọng số theo cỡ nhóm.</p>
+      \[ SS_B = \sum_{j} n_j(\bar{x}_j - \bar{x})^2 = 6\big[(11.97-10.28)^2 + (10.23-10.28)^2 + (8.63-10.28)^2\big] = 33.35 \tag{3} \]
+      <p><b>Tổng bình phương trong nhóm</b> (within-group sum of squares): bình phương khoảng cách từ mỗi giá trị đến trung bình nhóm của nó, cộng dồn qua tất cả các nhóm. Khi các nhóm có cỡ bằng nhau, đại lượng này bằng \((n-1)\) nhân với tổng phương sai của các nhóm.</p>
+      \[ SS_W = \sum_{j}\sum_{i} (x_{ij} - \bar{x}_j)^2 = 5\,(0.85^2 + 0.58^2 + 0.57^2) = 6.96 \tag{4} \]
+      <p>(Các phương trình hiển thị trung bình và SD đã làm tròn; hai tổng 33.35 và 6.96 được tính từ giá trị chưa làm tròn. Vì vậy, nếu tính tay với các số đã làm tròn, kết quả sẽ lệch trong khoảng 0.1.)</p>
+      <p>Chia mỗi tổng bình phương cho bậc tự do (degrees of freedom) của nó, ta được <b>trung bình bình phương</b> (mean square), tức một mức phân tán trung bình: \(MS_B = SS_B/(k-1) = 33.35/2 = 16.68\) và \(MS_W = SS_W/(N-k) = 6.96/15 = 0.464\). Thống kê kiểm định là tỷ số của chúng:</p>
+      <div class="eq main">
+        <p class="lab">Thống kê F</p>
+        \[ F = \frac{MS_B}{MS_W} = \frac{16.68}{0.464} = 35.9 \tag{5} \]
+      </div>
+      <p>Phần mềm trình bày chính các con số này trong một bảng ANOVA (ANOVA table):</p>
+      <p class="cap"><b>Bảng 2.</b> Bảng ANOVA một yếu tố cho dữ liệu chuột.</p>
+      <div class="tbl"><table>
+        <tr><th>Nguồn</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>p</th></tr>
+        <tr><td><b>Giữa các nhóm</b></td><td class="num">33.35</td><td class="num">2</td><td class="num">16.68</td><td class="num">35.9</td><td class="num">1.9 × 10⁻⁶</td></tr>
+        <tr><td><b>Trong nhóm</b></td><td class="num">6.96</td><td class="num">15</td><td class="num">0.464</td><td></td><td></td></tr>
+        <tr><td><b>Tổng</b></td><td class="num">40.31</td><td class="num">17</td><td></td><td></td><td></td></tr>
+      </table></div>
+      <p>Khi \(H_0\) đúng, F tuân theo phân phối F với 2 và 15 bậc tự do, có bách phân vị thứ 95 là 3.68. Giá trị 35.9 của ta vượt xa ngưỡng đó (\(p = 1.9 \times 10^{-6}\)), nên có ít nhất một trung bình nhóm khác biệt.</p>
+      <p><b>Cỡ hiệu ứng (effect size).</b> Tỷ lệ biến thiên toàn phần được giải thích bởi yếu tố nhóm là \(\eta^2 = SS_B / SS_{\text{total}} = 33.35/40.31 = 0.83\): 83% biến thiên đường huyết giữa các con chuột được giải thích bởi việc mỗi con nhận nghiệm thức nào.</p>
+
+      <h2 id="assume"><span class="n">04</span>Kiểm tra các giả định</h2>
+      <p class="sub2">Tính độc lập, phần dư phân phối chuẩn, mức phân tán bằng nhau</p>
+      <p>Kiểm định F đáng tin cậy khi ba điều kiện (giả định, assumption) sau được thỏa. Hãy kiểm tra theo đúng thứ tự này, vì điều kiện đầu tiên quan trọng nhất.</p>
+      <ol class="steps">
+        <li><b>Các quan sát độc lập (independence).</b> Mỗi con chuột cho một giá trị; chuột được phân ngẫu nhiên vào các nhóm. Không kiểm định thống kê nào sửa được vi phạm này (ví dụ coi nhiều lần đo trên cùng một con vật như những con chuột khác nhau). Điều này do thiết kế quyết định.</li>
+        <li><b>Phần dư xấp xỉ phân phối chuẩn.</b> Phần dư (residual) là mỗi giá trị trừ đi trung bình nhóm của nó. Hãy xem histogram hoặc biểu đồ Q–Q của phần dư; kiểm định Shapiro–Wilk có thể hỗ trợ thêm cho biểu đồ. Ở đây \(W = 0.97\), \(p = 0.73\): không có dấu hiệu lệch khỏi phân phối chuẩn (normal distribution). ANOVA chịu được những sai lệch nhẹ, nhất là khi các nhóm có cỡ bằng nhau.</li>
+        <li><b>Mức phân tán tương tự nhau giữa các nhóm</b> (phương sai đồng nhất, homogeneity of variance). So sánh các SD; một quy tắc kinh nghiệm phổ biến là SD lớn nhất nên nhỏ hơn khoảng hai lần SD nhỏ nhất. Ở đây là 0.85 so với 0.57, và cả kiểm định Bartlett (\(p = 0.61\)) lẫn kiểm định Levene, vốn ít nhạy cảm hơn với dữ liệu không phân phối chuẩn (\(p = 0.54\)), đều cho kết luận như vậy.</li>
+      </ol>
+      <aside class="callout warn">
+        <p class="lab">Đừng chạy kiểm định cho đến khi ra kết quả mình muốn</p>
+        <p>Với mẫu nhỏ, các kiểm định giả định có lực kiểm định (power) thấp và gần như cho qua mọi thứ; với mẫu lớn, chúng lại báo động cả những sai lệch không đáng kể. Hãy dùng chúng cùng với biểu đồ và hiểu biết về phép đo, đừng coi chúng là một công tắc tự động.</p>
+      </aside>
+
+      <h2 id="posthoc"><span class="n">05</span>Nhóm nào khác nhóm nào? Kiểm định hậu kiểm</h2>
+      <p class="sub2">Tukey cho mọi cặp, Dunnett cho từng liều so với đối chứng</p>
+      <p>Kiểm định F chỉ cho biết không phải mọi trung bình đều bằng nhau, chứ không cho biết những trung bình nào khác nhau. <b>Kiểm định hậu kiểm</b> (post-hoc) so sánh các nhóm trong khi vẫn giữ tỷ lệ sai lầm toàn họ ở mức 5%.</p>
+      <p><b>Tukey HSD</b> (honestly significant difference, khác biệt có ý nghĩa “thật sự”) so sánh mọi cặp. Hai trung bình được coi là khác nhau nếu chênh lệch giữa chúng lớn hơn</p>
+      \[ HSD = q_{0.05;\,k,\,N-k}\,\sqrt{\frac{MS_W}{n}} = 3.67 \times \sqrt{\frac{0.464}{6}} = 1.02 \text{ mmol/L}, \tag{6} \]
+      <p>trong đó \(q\) lấy từ phân phối khoảng biến thiên studentized (studentised range distribution), tra bảng hoặc dùng phần mềm. Cả ba chênh lệch đều lớn hơn 1.02:</p>
+      <p class="cap"><b>Bảng 3.</b> Tukey HSD cho dữ liệu chuột.</p>
+      <div class="tbl"><table>
+        <tr><th>So sánh</th><th>Chênh lệch</th><th>CI 95% (toàn họ)</th><th>p hiệu chỉnh</th></tr>
+        <tr><td>Liều thấp − Đối chứng</td><td class="num">−1.73</td><td class="num">−2.75 đến −0.71</td><td class="num">0.0014</td></tr>
+        <tr><td>Liều cao − Đối chứng</td><td class="num">−3.33</td><td class="num">−4.35 đến −2.31</td><td class="num">&lt; 0.0001</td></tr>
+        <tr><td>Liều cao − Liều thấp</td><td class="num">−1.60</td><td class="num">−2.62 đến −0.58</td><td class="num">0.0027</td></tr>
+      </table></div>
+      <p>Cả hai liều đều làm giảm đường huyết so với đối chứng, và liều cao làm giảm nhiều hơn liều thấp: đây là một kiểu đáp ứng theo liều (dose-response).</p>
+      <ul>
+        <li><b>Kiểm định Dunnett</b> chỉ so sánh từng nghiệm thức với nhóm đối chứng. Đây là lựa chọn thường dùng trong các nghiên cứu liều của dược lý và độc chất học. Nó có lực kiểm định cao hơn Tukey vì thực hiện ít phép so sánh hơn.</li>
+        <li>Các t-test hiệu chỉnh <b>Bonferroni</b> dùng được cho bất kỳ tập nhỏ các phép so sánh định trước nào; cách này đơn giản nhưng bảo thủ.</li>
+        <li><b>So sánh định trước</b> (planned contrast), chẳng hạn xu hướng tuyến tính theo liều, kiểm định một giả thuyết cụ thể đã nêu trước khi làm thí nghiệm. Khi bạn có sẵn một giả thuyết như vậy, đây là lựa chọn có lực kiểm định cao nhất.</li>
+      </ul>
+
+      <h2 id="family"><span class="n">06</span>Họ ANOVA</h2>
+      <p class="sub2">Phương pháp phù hợp cho từng thiết kế và từng giả định bị vi phạm</p>
+      <p class="cap"><b>Bảng 4.</b> ANOVA một yếu tố và các phương pháp liên quan.</p>
+      <div class="tbl"><table>
+        <tr><th>Tình huống</th><th>Phương pháp</th><th>Hậu kiểm</th></tr>
+        <tr><td>3+ nhóm độc lập, thỏa các giả định</td><td><b>ANOVA một yếu tố</b></td><td>Tukey, Dunnett</td></tr>
+        <tr><td>SD các nhóm chênh lệch rõ</td><td><b>Welch ANOVA</b></td><td>Games–Howell</td></tr>
+        <tr><td>Dữ liệu lệch, có giá trị ngoại lai, hoặc điểm thứ bậc</td><td><b>Kruskal–Wallis</b></td><td>Kiểm định Dunn</td></tr>
+        <tr><td>Cùng đối tượng được đo ở 3+ thời điểm</td><td><b>ANOVA đo lặp lại</b> hoặc mô hình hỗn hợp</td><td>so sánh ghép cặp, Bonferroni</td></tr>
+        <tr><td>Đo lặp lại, không phân phối chuẩn</td><td><b>Kiểm định Friedman</b></td><td>Nemenyi, hoặc Wilcoxon kèm Bonferroni</td></tr>
+        <tr><td>Hai yếu tố cùng lúc (ví dụ liều × giới tính)</td><td><b>ANOVA hai yếu tố</b></td><td>hiệu ứng đơn (simple effects), Tukey</td></tr>
+        <tr><td>Các nhóm kèm một giá trị ban đầu liên tục (ví dụ đường huyết trước điều trị)</td><td><b>ANCOVA</b></td><td>trung bình hiệu chỉnh</td></tr>
+        <tr><td>Chỉ có hai nhóm</td><td><b>t-test</b> (tương đương ANOVA)</td><td>không cần</td></tr>
+      </table></div>
+      <p>Áp dụng cho dữ liệu chuột, các phương pháp thay thế đều cho kết luận giống ANOVA chuẩn: Welch ANOVA cho \(F(2,\ 9.8) = 31.2\), \(p = 6 \times 10^{-5}\), còn Kruskal–Wallis cho \(H = 14.7\), \(p = 0.0006\). Khi các giả định được thỏa, kiểm định tham số có lực kiểm định cao hơn một chút; khi giả định bị vi phạm, các phương pháp thay thế giữ cho tỷ lệ sai lầm đúng như mức đã đặt.</p>
+
+      <h3>Tính Kruskal–Wallis bằng tay</h3>
+      <p>Phương pháp thay thế dựa trên hạng (rank) rất dễ tính, và cho thấy rõ “phi tham số” nghĩa là gì. Hãy xếp cả 18 giá trị đường huyết từ nhỏ đến lớn và thay mỗi giá trị bằng hạng của nó, từ 1 đến 18. Sau đó cộng các hạng trong từng nhóm.</p>
+      <p class="cap"><b>Bảng 5.</b> Hạng của 18 giá trị đường huyết của chuột.</p>
+      <div class="tbl"><table>
+        <tr><th>Nhóm</th><th>Hạng</th><th>Tổng hạng \(R_j\)</th></tr>
+        <tr><td><b>Đối chứng</b></td><td class="num">14, 17, 12, 18, 15, 16</td><td class="num">92</td></tr>
+        <tr><td><b>Liều thấp</b></td><td class="num">9, 8, 13, 10, 7, 11</td><td class="num">58</td></tr>
+        <tr><td><b>Liều cao</b></td><td class="num">2, 5, 1, 4, 3, 6</td><td class="num">21</td></tr>
+      </table></div>
+      <p>Nếu các nhóm không khác nhau, hạng trung bình của mỗi nhóm sẽ là \((N+1)/2 = 9.5\), nên mỗi tổng hạng (rank sum) sẽ vào khoảng 57. Thống kê Kruskal–Wallis đo mức các tổng hạng lệch khỏi giá trị đó:</p>
+      \[ H = \frac{12}{N(N+1)} \sum_j \frac{R_j^2}{n_j} - 3(N+1) = \frac{12}{18 \times 19} \cdot \frac{92^2 + 58^2 + 21^2}{6} - 57 = 14.75 . \tag{7} \]
+      <p>H được so với phân phối khi bình phương (chi-square) có \(k - 1 = 2\) bậc tự do: \(p = 0.0006\). Kiểm định hậu kiểm đi kèm Kruskal–Wallis là <b>kiểm định Dunn</b> (Dunn's test). Với hiệu chỉnh Holm (Holm correction), kiểm định này chỉ xác nhận khác biệt giữa liều cao và đối chứng (\(p = 0.0004\) sau hiệu chỉnh); cặp đối chứng – liều thấp và cặp liều thấp – liều cao đều cho \(p = 0.09\) sau hiệu chỉnh.</p>
+      <aside class="callout warn">
+        <p class="lab">Phi tham số không phải là miễn phí</p>
+        <p>Kiểm định Tukey tìm ra cả ba khác biệt; kiểm định Dunn chỉ tìm ra một. Hạng giữ lại thứ tự của các giá trị nhưng bỏ đi thông tin về khoảng cách giữa chúng, và với sáu con chuột mỗi nhóm, cái giá phải trả là lực kiểm định. Khi các giả định của ANOVA được thỏa, như trong ví dụ này, phân tích tham số là lựa chọn tốt hơn. Hãy dùng kiểm định dựa trên hạng khi dữ liệu thật sự lệch, là thang thứ bậc, hoặc có nhiều giá trị ngoại lai.</p>
+      </aside>
+
+      <h3>Đo lặp lại</h3>
+      <p>Nếu cùng những con chuột được đo ở tuần 0, 2 và 4, thì ba giá trị của một con chuột không độc lập với nhau. ANOVA đo lặp lại (repeated measures), hoặc mô hình hỗn hợp (mixed model) tuyến tính vốn xử lý tốt hơn khi thiếu dữ liệu ở một số thời điểm, sẽ tách khác biệt giữa các con chuột ra khỏi phần nhiễu. Nhờ đó, kiểm định thường nhạy hơn nhiều.</p>
+
+      <h3>ANCOVA</h3>
+      <p>Nếu đường huyết trước điều trị chênh lệch nhiều giữa các con chuột, đưa nó vào làm hiệp biến (covariate) trong ANCOVA sẽ giúp so sánh các nhóm như thể chúng xuất phát từ cùng một giá trị ban đầu (baseline). Cách này thường có lực kiểm định cao hơn so với phân tích mức thay đổi (change score), nhất là khi giá trị ban đầu và kết cục chỉ tương quan ở mức vừa phải.</p>
+
+      <h2 id="twoway"><span class="n">07</span>Hai yếu tố cùng lúc: ANOVA hai yếu tố</h2>
+      <p class="sub2">Hiệu ứng chính, tương tác, và vì sao hình dạng các đường lại quan trọng</p>
+      <p>Giả sử bây giờ cao chiết được thử trên cả chuột đực và chuột cái: dung môi đối chứng hoặc cao chiết, kết hợp chéo với đực hoặc cái, mỗi tổ hợp trong bốn tổ hợp có bốn con chuột. <b>Thiết kế giai thừa</b> (factorial design) này trả lời hai câu hỏi trên cùng 16 con vật. Cách làm này vừa hiệu quả, vừa được ưu tiên về mặt đạo đức trong nghiên cứu trên động vật.</p>
+      <p class="cap"><b>Bảng 6.</b> Đường huyết lúc đói (mmol/L), bốn chuột mỗi ô, dữ liệu giả định.</p>
+      <div class="tbl"><table>
+        <tr><th></th><th>Đực</th><th>Cái</th></tr>
+        <tr><td><b>Dung môi đối chứng</b></td><td class="num">12.1, 12.8, 11.6, 12.5 (trung bình 12.25)</td><td class="num">12.4, 11.9, 12.9, 12.2 (trung bình 12.35)</td></tr>
+        <tr><td><b>Cao chiết</b></td><td class="num">9.2, 9.9, 8.8, 9.5 (trung bình 9.35)</td><td class="num">11.0, 11.6, 10.7, 11.3 (trung bình 11.15)</td></tr>
+      </table></div>
+      <p><b>ANOVA hai yếu tố</b> (two-way ANOVA) chia biến thiên thành bốn phần: hiệu ứng của nghiệm thức, hiệu ứng của giới tính, <b>tương tác</b> (interaction) giữa chúng, và phần nhiễu còn lại (phần dư). Viết dưới dạng mô hình, mỗi giá trị là</p>
+      \[ y_{ijk} = \mu + \alpha_i + \beta_j + (\alpha\beta)_{ij} + \varepsilon_{ijk} , \tag{8} \]
+      <p>trong đó \(\alpha_i\) là hiệu ứng của nghiệm thức, \(\beta_j\) là hiệu ứng của giới tính, còn \((\alpha\beta)_{ij}\) là mức dịch chuyển thêm của một tổ hợp cụ thể mà hai hiệu ứng riêng rẽ kia không giải thích được.</p>
+      <p class="cap"><b>Bảng 7.</b> Bảng ANOVA hai yếu tố.</p>
+      <div class="tbl"><table>
+        <tr><th>Nguồn</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>p</th><th>η² riêng phần</th></tr>
+        <tr><td><b>Nghiệm thức</b></td><td class="num">16.81</td><td class="num">1</td><td class="num">16.81</td><td class="num">82.7</td><td class="num">&lt; 0.001</td><td class="num">0.87</td></tr>
+        <tr><td><b>Giới tính</b></td><td class="num">3.61</td><td class="num">1</td><td class="num">3.61</td><td class="num">17.8</td><td class="num">0.001</td><td class="num">0.60</td></tr>
+        <tr><td><b>Nghiệm thức × giới tính</b></td><td class="num">2.89</td><td class="num">1</td><td class="num">2.89</td><td class="num">14.2</td><td class="num">0.003</td><td class="num">0.54</td></tr>
+        <tr><td><b>Phần dư</b></td><td class="num">2.44</td><td class="num">12</td><td class="num">0.203</td><td></td><td></td><td></td></tr>
+        <tr><td><b>Tổng</b></td><td class="num">25.75</td><td class="num">15</td><td></td><td></td><td></td><td></td></tr>
+      </table></div>
+      <p>Tương tác có ý nghĩa thống kê, và <b>biểu đồ tương tác</b> (interaction plot, Hình 2) cho thấy điều đó nghĩa là gì.</p>
+      <figure>
+        <div class="fig-scroll">
+          <div class="key" aria-label="Chú giải đường">
+            <span><i class="sw a"></i>Chuột đực, đường liền</span>
+            <span><i class="sw s"></i>Chuột cái, đường nét đứt</span>
+          </div>
+          <svg class="dg" viewBox="0 0 900 320" role="img" aria-label="Biểu đồ tương tác. Với dung môi đối chứng, chuột đực và chuột cái có đường huyết trung bình gần như bằng nhau, 12.25 và 12.35 mmol/L. Với cao chiết, chuột đực giảm xuống 9.35 còn chuột cái xuống 11.15, nên hai đường không song song.">
+<line class="e" x1="120" y1="30" x2="120" y2="280"/><line class="e" x1="120" y1="280" x2="780" y2="280"/>
+<line class="e" x1="115" y1="252.2" x2="120" y2="252.2"/><text class="sub" x="108" y="256.2" text-anchor="end">9</text>
+<line class="e" x1="115" y1="196.7" x2="120" y2="196.7"/><text class="sub" x="108" y="200.7" text-anchor="end">10</text>
+<line class="e" x1="115" y1="141.1" x2="120" y2="141.1"/><text class="sub" x="108" y="145.1" text-anchor="end">11</text>
+<line class="e" x1="115" y1="85.6" x2="120" y2="85.6"/><text class="sub" x="108" y="89.6" text-anchor="end">12</text>
+<line class="e" x1="115" y1="30" x2="120" y2="30"/><text class="sub" x="108" y="34" text-anchor="end">13</text>
+<text class="sub" x="40" y="155" text-anchor="middle" transform="rotate(-90 40 155)">đường huyết (mmol/L)</text>
+<text class="tt" x="250" y="304" text-anchor="middle">Dung môi</text>
+<text class="tt" x="650" y="304" text-anchor="middle">Cao chiết</text>
+<path class="ed" d="M250,71.7 L650,232.8"/>
+<path class="ed2" d="M250,66.1 L650,132.8"/>
+<circle class="dot" cx="250" cy="71.7" r="6"/>
+<circle class="dot" cx="650" cy="232.8" r="6"/>
+<circle class="dot o" cx="250" cy="66.1" r="6"/>
+<circle class="dot o" cx="650" cy="132.8" r="6"/>
+<text class="lbl" x="666" y="236.8">Đực 9.35</text>
+<text class="lbl" x="666" y="136.8">Cái 11.15</text>
+<text class="sub" x="234" y="58.1" text-anchor="end">Cái 12.35</text>
+<text class="sub" x="234" y="87.7" text-anchor="end">Đực 12.25</text>
+          </svg>
+        </div>
+        <figcaption><b>Hình 2.</b> Trung bình các nhóm từ Bảng 6. Nếu hai đường song song, cao chiết có tác dụng như nhau ở cả hai giới. Ở đây đường của chuột đực dốc xuống mạnh hơn nhiều: hiệu ứng của nghiệm thức phụ thuộc vào giới tính, và đó chính là điều mà một tương tác có ý nghĩa thống kê muốn nói.</figcaption>
+      </figure>
+      <p>Khi tương tác là có thật, các hiệu ứng chính (main effect) có thể gây hiểu lầm. “Hiệu ứng của giới tính” trong Bảng 7 không có nghĩa là chuột cái nói chung có đường huyết cao hơn: với dung môi đối chứng, hai giới gần như giống hệt nhau (12.25 và 12.35). Hiệu ứng này xuất hiện chỉ vì cao chiết kém hiệu quả hơn ở chuột cái. Vì vậy, hãy mô tả hiệu ứng của nghiệm thức trong từng giới, dùng trung bình bình phương phần dư (residual mean square) của mô hình hai yếu tố (cách làm này gọi là phân tích <b>hiệu ứng đơn</b>, simple effects):</p>
+      <ul>
+        <li>ở chuột đực, cao chiết làm giảm đường huyết 2.90 mmol/L (\(t(12) = -9.10\), \(p &lt; 0.001\));</li>
+        <li>ở chuột cái, giảm 1.20 mmol/L (\(t(12) = -3.76\), \(p = 0.003\)).</li>
+      </ul>
+      <p>Cao chiết có tác dụng ở cả hai giới, nhưng ở chuột đực mạnh hơn khoảng 2.4 lần. Một nghiên cứu chỉ dùng chuột đực, điều vẫn còn phổ biến trong dược lý học, sẽ bỏ sót kết quả này. Phần dư xấp xỉ phân phối chuẩn (Shapiro–Wilk \(p = 0.23\)) và phương sai tương đương nhau giữa bốn ô (Levene \(p = 0.91\)).</p>
+      <aside class="callout warn">
+        <p class="lab">Một lỗi thường gặp</p>
+        <p>Chạy t-test riêng cho từng giới rồi báo cáo “có ý nghĩa ở chuột đực, không có ý nghĩa ở chuột cái” không chứng minh được rằng hai giới khác nhau. Một giá trị p bằng 0.01 và một giá trị p bằng 0.08 có thể đến từ hai hiệu ứng gần như giống hệt nhau. Câu hỏi “hiệu ứng có khác nhau giữa hai giới không?” chỉ được trả lời bằng kiểm định tương tác.</p>
+      </aside>
+      <p>Thiết kế này là <b>thiết kế cân bằng</b> (balanced design, số con vật ở mọi ô bằng nhau), nên phép tính không có gì mơ hồ. Khi cỡ các ô không bằng nhau, tổng bình phương phụ thuộc vào thứ tự đưa các yếu tố vào mô hình, và phần mềm cho phép chọn tổng bình phương “loại II” hoặc “loại III” (type II/III sums of squares); trong R, <code>car::Anova()</code> xử lý được việc này.</p>
+
+      <h2 id="model"><span class="n">08</span>Bên dưới: tất cả chỉ là một mô hình tuyến tính</h2>
+      <p class="sub2">t-test, ANOVA và hồi quy là cùng một cỗ máy</p>
+      <p>Hãy viết đường huyết của mỗi con chuột thành một giá trị nền, cộng với mức dịch chuyển theo nhóm của nó, cộng với nhiễu:</p>
+      \[ y_i = \beta_0 + \beta_1\,\text{Low}_i + \beta_2\,\text{High}_i + \varepsilon_i , \tag{9} \]
+      <p>trong đó \(\text{Low}_i\) bằng 1 nếu con chuột thuộc nhóm liều thấp (Low) và bằng 0 trong các trường hợp còn lại (đây là một <b>biến giả</b>, dummy variable); High (liều cao) cũng tương tự. Khớp mô hình hồi quy này với dữ liệu chuột cho \(\beta_0 = 11.97\) (trung bình nhóm đối chứng), \(\beta_1 = -1.73\) và \(\beta_2 = -3.33\) (chênh lệch của mỗi liều so với đối chứng), cùng kiểm định F tổng thể bằng 35.9 với 2 và 15 bậc tự do, đúng y như ANOVA ở Bảng 2.</p>
+      <p>Điều này cũng đúng với hai nhóm. Chạy ANOVA trên dữ liệu huyết áp ở Phần 2 cho \(F = 27.44\), và bình phương thống kê t của nghiên cứu đó cũng cho \(5.238^2 = 27.44\). Với hai nhóm, \(F = t^2\) và các giá trị p hoàn toàn giống nhau.</p>
+      <aside class="callout">
+        <p class="lab">Vì sao điều này quan trọng</p>
+        <p>Khi đã nhìn ANOVA như một mô hình tuyến tính, các phương pháp trong Bảng 4 không còn là một danh sách phải học thuộc. ANOVA hai yếu tố thêm một bộ biến giả thứ hai cùng các tích của chúng; ANCOVA thêm một biến dự báo liên tục; mô hình hỗn hợp thêm một số hạng cho mỗi đối tượng. Cùng một hàm phần mềm (<code>lm</code> trong R) khớp được phần lớn các mô hình này.</p>
+      </aside>
+
+      <h2 id="report"><span class="n">09</span>Viết báo cáo kết quả</h2>
+      <p class="sub2">Người đọc cần gì để đánh giá kết quả</p>
+      <aside class="callout">
+        <p class="lab">Ví dụ đoạn báo cáo</p>
+        <p>Đường huyết lúc đói khác nhau giữa các nhóm (ANOVA một yếu tố, F(2, 15) = 35.9, p &lt; 0.001, η² = 0.83). Kiểm định hậu kiểm Tukey cho thấy đường huyết thấp hơn ở nhóm liều thấp (−1.73 mmol/L, CI 95% −2.75 đến −0.71, p = 0.001) và nhóm liều cao (−3.33 mmol/L, CI 95% −4.35 đến −2.31, p &lt; 0.001) so với nhóm dung môi đối chứng, và đường huyết ở nhóm liều cao thấp hơn nhóm liều thấp (−1.60 mmol/L, p = 0.003). Phần dư xấp xỉ phân phối chuẩn và phương sai các nhóm tương đương nhau. Dữ liệu được trình bày dạng trung bình ± SD, n = 6 chuột mỗi nhóm.</p>
+      </aside>
+      <p>Hãy vẽ từng điểm dữ liệu như ở Hình 1, đừng dùng biểu đồ cột kèm thanh sai số: với sáu con vật mỗi nhóm, người đọc nên được thấy cả sáu.</p>
+
+      <h2 id="r"><span class="n">10</span>Thực hành với R</h2>
+      <p class="sub2">Mọi phân tích trong buổi này</p>
+<pre data-lang="R"><code>glucose <- c(11.2, 12.5, 10.8, 13.1, 11.9, 12.3,   # đối chứng
+             10.1,  9.8, 11.0, 10.5,  9.4, 10.6,   # liều thấp
+              8.2,  9.1,  7.8,  8.9,  8.5,  9.3)   # liều cao
+group <- factor(rep(c("Control", "Low", "High"), each = 6),
+                levels = c("Control", "Low", "High"))
+
+fit <- aov(glucose ~ group)
+summary(fit)                    # F = 35.94 với 2 và 15 df, p = 1.9e-06
+TukeyHSD(fit)                   # cả ba cặp đều khác nhau
+
+shapiro.test(residuals(fit))    # W = 0.966, p = 0.73
+bartlett.test(glucose ~ group)  # p = 0.61
+
+oneway.test(glucose ~ group)    # Welch ANOVA: F = 31.2, p = 5.7e-05
+kruskal.test(glucose ~ group)   # Kruskal-Wallis: H = 14.7, p = 0.00063
+
+summary(lm(glucose ~ group))    # cùng mô hình đó, viết dưới dạng hồi quy
+# Kiểm định Dunnett cần gói bổ sung, ví dụ DescTools::DunnettTest(glucose, group)
+
+rank(glucose)                   # Bảng 5
+tapply(rank(glucose), group, sum)   # 92 58 21
+
+# Các dòng sau cần gói car và rstatix: install.packages(c("car", "rstatix"))
+car::leveneTest(glucose ~ group)                     # p = 0.54
+d <- data.frame(glucose, group)
+rstatix::dunn_test(d, glucose ~ group, p.adjust.method = "holm")
+rstatix::games_howell_test(d, glucose ~ group)       # hậu kiểm cho Welch ANOVA
+
+# ANOVA hai yếu tố (Bảng 6)
+g2 <- c(12.1, 12.8, 11.6, 12.5,  12.4, 11.9, 12.9, 12.2,   # dung môi: đực, cái
+         9.2,  9.9,  8.8,  9.5,  11.0, 11.6, 10.7, 11.3)   # cao chiết: đực, cái
+treat <- factor(rep(c("Vehicle", "Extract"), each = 8), levels = c("Vehicle", "Extract"))
+sex   <- factor(rep(rep(c("Male", "Female"), each = 4), 2), levels = c("Male", "Female"))
+fit2 <- aov(g2 ~ treat * sex)
+summary(fit2)                   # treat F = 82.7, sex F = 17.8, tương tác F = 14.2
+interaction.plot(treat, sex, g2)   # Hình 2</code></pre>
+
+      <h2 id="next"><span class="n">A</span>Đi tiếp từ đây</h2>
+      <p class="sub2">Sau ba buổi học</p>
+      <p>Giờ bạn đã nắm phần cốt lõi của hầu hết các phân tích thống kê trong bài báo dược và sinh học: mô tả dữ liệu, thiết kế một phép so sánh công bằng, chọn kiểm định phù hợp với thiết kế, và báo cáo hiệu ứng kèm độ bất định. Các bước tiếp theo tự nhiên là hồi quy tuyến tính với nhiều biến dự báo, hồi quy logistic cho kết cục có/không, phân tích sống còn cho dữ liệu thời gian đến biến cố, và khớp đường cong đáp ứng theo liều để ước tính IC<sub>50</sub> và EC<sub>50</sub>.</p>
+
+      <h2 id="sources"><span class="n">B</span>Nguồn và tài liệu đọc thêm</h2>
+      <p class="sub2">Buổi học này dựa trên đâu</p>
+      <p class="ref">Phần 1 và 2 đi theo mạch của khoá <a href="https://web.stanford.edu/class/stats60/">STATS 60</a> tại Stanford. ANOVA không nằm trong khoá học đó; buổi này mở rộng loạt bài dựa trên thực hành thống kê sinh học chuẩn, nên các phương pháp ở đây có thể tìm thấy trong bất kỳ giáo trình thống kê ứng dụng nào. Tài liệu đọc miễn phí: R. Poldrack, <a href="https://statsthinking21.github.io/statsthinking21-core-site/"><i>Statistical Thinking for the 21st Century</i></a>, chương về so sánh các trung bình, trong đó t-test và ANOVA cũng được trình bày như các mô hình tuyến tính.</p>
+
+      <h2 id="plan"><span class="n">C</span>Giảng dạy buổi học này</h2>
+      <p class="sub2">Kế hoạch giảng dạy (teaching plan) ba giờ dành cho giảng viên</p>
+      <p class="cap"><b>Bảng 8.</b> Phân bổ thời gian gợi ý cho Buổi 3.</p>
+      <div class="tbl"><table>
+        <tr><th>Thời gian</th><th>Nội dung</th><th>Hoạt động</th></tr>
+        <tr><td class="when">0:00–0:30</td><td>Mục 1–2: vì sao cần ANOVA, giữa các nhóm và trong nhóm</td><td>Mô phỏng 20 thí nghiệm “thuốc không có tác dụng” với 5 nhóm và đếm xem bao nhiêu lần có ít nhất một cặp t-test có ý nghĩa</td></tr>
+        <tr><td class="when">0:30–1:15</td><td>Mục 3–4: bảng ANOVA, các giả định</td><td>Làm theo nhóm, tự điền Bảng 2 bằng tay; kiểm tra biểu đồ phần dư trong R</td></tr>
+        <tr><td class="when">1:15–1:25</td><td colspan="2">Nghỉ giải lao</td></tr>
+        <tr><td class="when">1:25–2:05</td><td>Mục 5–6: kiểm định hậu kiểm, Kruskal–Wallis</td><td>Xếp hạng dữ liệu trên giấy để lập Bảng 5; so sánh kết quả Tukey và Dunn, thảo luận vì sao chúng khác nhau</td></tr>
+        <tr><td class="when">2:05–2:45</td><td>Mục 7–8: ANOVA hai yếu tố, mô hình tuyến tính</td><td>Phác thảo biểu đồ tương tác cho trường hợp “không có tương tác” và “có tương tác” trước khi xem Hình 2; khớp cả hai mô hình bằng lm()</td></tr>
+        <tr><td class="when">2:45–3:00</td><td>Ôn tập toàn bộ loạt bài</td><td>Mỗi sinh viên viết báo cáo cho một phân tích theo mẫu ở Mục 9</td></tr>
+      </table></div>
+
+      <nav class="post-nav" aria-label="Bài viết khác">
+        <a class="btn g" href="stats-2-experiments-and-tests-vi.html">← Phần 2</a>
+        <a class="next" href="../blog.html"><span>Đã hoàn thành loạt bài</span>Quay lại tất cả bài viết</a>
+      </nav>
+    </article>
+  </div>
+</main>
+
+<footer class="wrap site">
+  <span>© 2026 Nguyen Manh Son</span>
+  <span><a href="mailto:research.nguyenmson276@gmail.com">research.nguyenmson276@gmail.com</a></span>
+</footer>
+</body>
+</html>

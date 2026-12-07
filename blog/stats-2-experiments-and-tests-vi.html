@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thiết kế thí nghiệm và chọn phép kiểm định · Nguyen Manh Son</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+<link rel="stylesheet" href="../assets/site.css">
+<script defer src="../assets/post.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Son<span>NM</span></a>
+    <nav class="site" aria-label="Main">
+      <a href="../index.html">Home</a><a href="../publications.html">Publications</a><a href="../talks.html">Talks</a><a href="../open-source.html">Projects</a><a href="../blog.html" aria-current="page">Blog</a><a href="../cv.html">CV</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <header class="post-head">
+    <p class="kicker">Thống kê cho khoa học sự sống · Phần 2/3</p>
+    <h1>Thiết kế thí nghiệm và chọn phép kiểm định</h1>
+    <p class="subtitle">Thí nghiệm ngẫu nhiên hoá, logic của giá trị p, sai lầm và lực kiểm định, kiểm định nhiều lần, và một bản đồ giúp chọn đúng phép kiểm định</p>
+    <div class="meta"><span>Tháng 12, 2026</span><span>18 phút đọc</span><span>Trình độ: không cần kiến thức nền</span><a class="lang" href="stats-2-experiments-and-tests.html" hreflang="en" lang="en">Read in English</a></div>
+    <nav class="series" aria-label="Loạt bài">
+      <p class="lab">Thống kê cho sinh viên dược và sinh học · 3 buổi</p>
+      <ol><li><a href="stats-1-from-zero-vi.html"><b>Phần 1</b>Thống kê từ con số không</a></li><li><span class="cur" aria-current="page"><b>Phần 2</b>Thiết kế thí nghiệm và chọn phép kiểm định</span></li><li><a href="stats-3-anova-vi.html"><b>Phần 3</b>ANOVA và các phương pháp liên quan</a></li></ol>
+    </nav>
+  </header>
+
+  <div class="doc">
+    <nav class="toc" aria-label="Mục lục">
+      <details>
+        <summary>Mục lục</summary>
+        <ol><li><a href="#observe"><span class="n">01</span>Quan sát và can thiệp</a></li><li><a href="#design"><span class="n">02</span>Bốn trụ cột</a></li><li><a href="#logic"><span class="n">03</span>Kiểm định giả thuyết</a></li><li><a href="#ttest"><span class="n">04</span>Ví dụ t-test</a></li><li><a href="#paired"><span class="n">05</span>Dữ liệu bắt cặp</a></li><li><a href="#chisq"><span class="n">06</span>Kiểm định khi bình phương</a></li><li><a href="#errors"><span class="n">07</span>Sai lầm và lực kiểm định</a></li><li><a href="#multiple"><span class="n">08</span>Kiểm định nhiều lần</a></li><li><a href="#choose"><span class="n">09</span>Chọn phép kiểm định</a></li><li><a href="#report"><span class="n">10</span>Báo cáo kết quả</a></li><li><a href="#r"><span class="n">11</span>Thực hành với R</a></li><li><a href="#sources"><span class="n">A</span>Tài liệu tham khảo</a></li><li><a href="#plan"><span class="n">B</span>Kế hoạch giảng dạy</a></li></ol>
+      </details>
+    </nav>
+
+    <article class="post">
+      <div class="card tldr">
+        <p class="lab">Tóm tắt nhanh</p>
+        <ul>
+          <li>Chỉ thí nghiệm ngẫu nhiên hoá mới chứng minh được một can thiệp gây ra hiệu ứng. Dữ liệu quan sát chỉ cho thấy mối liên quan, và mối liên quan đó có thể do yếu tố gây nhiễu tạo ra.</li>
+          <li>Một thí nghiệm tốt cần có nhóm đối chứng, phân nhóm ngẫu nhiên, làm mù và đủ số lần lặp. Phần lớn thất bại đến từ việc bỏ qua một trong bốn điều này.</li>
+          <li>Kiểm định giả thuyết đặt câu hỏi: nếu can thiệp không có tác dụng gì, dữ liệu như của tôi đáng ngạc nhiên đến mức nào? Mức độ ngạc nhiên đó chính là giá trị p.</li>
+          <li>Kiểm định có thể mắc hai loại sai lầm. Lực kiểm định, tức khả năng phát hiện một hiệu ứng có thật, phụ thuộc chủ yếu vào cỡ mẫu và phải được lên kế hoạch trước khi làm thí nghiệm.</li>
+          <li>Ba câu hỏi giúp chọn phép kiểm định: kết cục thuộc loại nào, có bao nhiêu nhóm và các nhóm có bắt cặp không, các giả định có được thoả mãn không?</li>
+        </ul>
+      </div>
+
+      <aside class="callout">
+        <p class="lab">Sau buổi này, bạn sẽ có thể</p>
+        <p>phân biệt thí nghiệm với nghiên cứu quan sát, thiết kế một thử nghiệm ngẫu nhiên đơn giản, giải thích đúng giá trị p, thực hiện và diễn giải t-test, t-test bắt cặp và kiểm định khi bình phương, ước tính cỡ mẫu cần thiết, nhận ra p-hacking, và chọn đúng phép kiểm định cho một nghiên cứu cụ thể.</p>
+      </aside>
+
+      <h2 id="observe"><span class="n">01</span>Quan sát và can thiệp</h2>
+      <p class="sub2">Vì sao liên quan không có nghĩa là nhân quả</p>
+      <p>Giả sử một cuộc khảo sát thấy rằng người uống vitamin bổ sung ít bị nhồi máu cơ tim hơn. Vậy vitamin có bảo vệ tim không? Chưa chắc. Những người tự chọn uống vitamin thường cũng tập thể dục nhiều hơn, hút thuốc ít hơn và đi khám bác sĩ thường xuyên hơn. Bất kỳ yếu tố nào trong số này cũng có thể giải thích sự khác biệt. Một biến ảnh hưởng đồng thời đến cả "can thiệp" lẫn kết cục được gọi là <b>yếu tố gây nhiễu</b> (confounder).</p>
+      <p>Trong <b>nghiên cứu quan sát</b> (observational study), nhà nghiên cứu chỉ ghi nhận những gì người ta vốn đã làm. Trong <b>thí nghiệm</b> (experiment), chính nhà nghiên cứu quyết định ai nhận gì. Chỉ cách thứ hai mới tách được tác dụng của can thiệp khỏi mọi thứ đi kèm với việc tự chọn can thiệp đó. Nghiên cứu quan sát vẫn có giá trị: với kết cục hiếm gặp, với thời gian theo dõi dài, hoặc với những phơi nhiễm mà chủ động gán cho người tham gia là trái đạo đức, như hút thuốc lá. Nhưng kết luận của chúng phải được phát biểu dưới dạng mối liên quan.</p>
+
+      <h2 id="design"><span class="n">02</span>Bốn trụ cột của một thí nghiệm tốt</h2>
+      <p class="sub2">Đối chứng, ngẫu nhiên hoá, làm mù, lặp lại</p>
+      <p>Hãy hình dung ta đang thử một thuốc hạ huyết áp mới. Hình 1 trình bày thiết kế của một thử nghiệm ngẫu nhiên có đối chứng (randomised controlled trial, RCT). Đây là tiêu chuẩn vàng trong nghiên cứu lâm sàng và là khuôn mẫu cho hầu hết thí nghiệm trong phòng thí nghiệm.</p>
+      <figure>
+        <div class="fig-scroll">
+          <div class="key" aria-label="Chú giải màu">
+            <span><i class="sw a"></i>Bước tạo ra quan hệ nhân quả</span>
+            <span><i class="sw d"></i>Nhánh điều trị</span>
+            <span><i class="sw s"></i>Nhánh đối chứng</span>
+            <span><i class="sw n"></i>Bước thông thường</span>
+          </div>
+          <svg class="dg" viewBox="0 0 960 200" role="img" aria-label="Một thử nghiệm ngẫu nhiên có đối chứng: bệnh nhân đủ tiêu chuẩn đồng ý tham gia và được đo huyết áp ban đầu, được phân ngẫu nhiên vào nhóm dùng thuốc và nhóm giả dược, mỗi nhóm 8 người, rồi kết cục được đo mù ở cả hai nhóm.">
+            <defs>
+              <marker id="s2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+            </defs>
+            <rect class="box" x="16" y="72" width="150" height="56" rx="6"/>
+            <text class="tt" x="91" y="96" text-anchor="middle">BN đủ tiêu chuẩn</text>
+            <text class="sub" x="91" y="114" text-anchor="middle">tiêu chí lựa chọn</text>
+            <line class="e" x1="166" y1="100" x2="194" y2="100" marker-end="url(#s2a)"/>
+            <rect class="box" x="196" y="72" width="150" height="56" rx="6"/>
+            <text class="tt" x="271" y="96" text-anchor="middle">Đồng ý, đo nền</text>
+            <text class="sub" x="271" y="114" text-anchor="middle">HA trước điều trị</text>
+            <line class="e" x1="346" y1="100" x2="374" y2="100" marker-end="url(#s2a)"/>
+            <rect class="ba" x="376" y="72" width="150" height="56" rx="6"/>
+            <text class="tt on" x="451" y="96" text-anchor="middle">Ngẫu nhiên hoá</text>
+            <text class="on" x="451" y="114" text-anchor="middle">bốc thăm, không chọn</text>
+            <line class="e" x1="526" y1="100" x2="546" y2="100"/>
+            <line class="e" x1="546" y1="44" x2="546" y2="156"/>
+            <line class="e" x1="546" y1="44" x2="574" y2="44" marker-end="url(#s2a)"/>
+            <line class="e" x1="546" y1="156" x2="574" y2="156" marker-end="url(#s2a)"/>
+            <rect class="bd" x="576" y="16" width="160" height="56" rx="6"/>
+            <text class="tt" x="656" y="40" text-anchor="middle">Nhóm thuốc</text>
+            <text class="sub" x="656" y="58" text-anchor="middle">n = 8</text>
+            <rect class="bs" x="576" y="128" width="160" height="56" rx="6"/>
+            <text class="tt" x="656" y="152" text-anchor="middle">Nhóm giả dược</text>
+            <text class="sub" x="656" y="170" text-anchor="middle">n = 8, viên y hệt</text>
+            <line class="e" x1="736" y1="44" x2="756" y2="44"/>
+            <line class="e" x1="736" y1="156" x2="756" y2="156"/>
+            <line class="e" x1="756" y1="44" x2="756" y2="156"/>
+            <line class="e" x1="756" y1="100" x2="784" y2="100" marker-end="url(#s2a)"/>
+            <rect class="box" x="786" y="72" width="158" height="56" rx="6"/>
+            <text class="tt" x="865" y="96" text-anchor="middle">Đo kết cục mù</text>
+            <text class="sub" x="865" y="114" text-anchor="middle">HA giảm ở tuần 8</text>
+          </svg>
+        </div>
+        <figcaption><b>Hình 1.</b> Một thử nghiệm ngẫu nhiên có đối chứng. Bước ngẫu nhiên hoá, tô tím đậm, là điều cho phép ta hiểu sự khác biệt giữa hai nhánh là tác dụng của thuốc.</figcaption>
+      </figure>
+      <ol class="steps">
+        <li><b>Đối chứng.</b> Nhóm đối chứng (control group) nhận mọi thứ giống nhóm điều trị, trừ hoạt chất: viên giả dược (placebo), mũi tiêm dung môi đối chứng (vehicle), tế bào không xử lý. Không có nhóm này, bạn không thể phân biệt tác dụng của thuốc với ảnh hưởng của thời gian, sự quan tâm của nhân viên y tế, hay hiện tượng hồi quy về trung bình (regression to the mean).</li>
+        <li><b>Ngẫu nhiên hoá.</b> Phân nhóm dựa vào số ngẫu nhiên, không do nhà nghiên cứu chọn. Nhờ đó các yếu tố gây nhiễu được cân bằng giữa các nhóm về trung bình, kể cả những yếu tố chưa ai nghĩ tới để đo. Trong thí nghiệm trên động vật, điều này nghĩa là bốc thăm xem lồng nào hay con chuột nào nhận liều nào, chứ không phải cho những con bắt được đầu tiên vào nhóm điều trị.</li>
+        <li><b>Làm mù.</b> Bệnh nhân, và lý tưởng là cả người đo kết cục, không biết ai nhận gì. Kỳ vọng có thể làm thay đổi cả triệu chứng lẫn kết quả đo.</li>
+        <li><b>Lặp lại.</b> Mỗi nhóm cần đủ số đơn vị độc lập để nhìn thấy hiệu ứng giữa nhiễu. Chú ý chữ độc lập: ba giếng lấy từ cùng một bình nuôi cấy là một lặp sinh học (biological replicate) được đo ba lần, không phải ba lần lặp.</li>
+      </ol>
+      <aside class="callout">
+        <p class="lab">Ý tưởng nền tảng: kết cục tiềm năng (potential outcomes)</p>
+        <p>Mỗi bệnh nhân có hai kết cục có thể xảy ra, một nếu được điều trị và một nếu không, nhưng ta chỉ bao giờ thấy được một trong hai. Vì vậy, hiệu ứng trên từng cá nhân là không thể biết. Ngẫu nhiên hoá làm cho hai nhóm giống nhau về trung bình, nên hiệu số giữa trung bình hai nhóm ước lượng được hiệu ứng trung bình của can thiệp.</p>
+      </aside>
+
+      <h2 id="logic"><span class="n">03</span>Logic của kiểm định giả thuyết</h2>
+      <p class="sub2">Giả sử không có gì xảy ra, rồi đo mức độ bất ngờ</p>
+      <p>Kiểm định giả thuyết (hypothesis test) là một phép chứng minh phản chứng có tính đến yếu tố may rủi. Nó luôn gồm bốn bước giống nhau:</p>
+      <ol class="steps">
+        <li>Phát biểu <b>giả thuyết không</b> (null hypothesis) \(H_0\): can thiệp không có tác dụng (trung bình hai nhóm bằng nhau). Phát biểu <b>giả thuyết đối</b> (alternative hypothesis) \(H_1\): hai trung bình khác nhau.</li>
+        <li>Tóm tắt dữ liệu thành một <b>thống kê kiểm định</b> (test statistic), là con số càng lớn khi dữ liệu càng xa \(H_0\).</li>
+        <li>Tính <b>giá trị p</b> (p-value): xác suất thu được một thống kê kiểm định cực đoan ít nhất bằng giá trị quan sát được, <i>nếu \(H_0\) đúng</i>.</li>
+        <li>So sánh nó với một ngưỡng \(\alpha\) ấn định từ trước, gọi là mức ý nghĩa (significance level), thường là 0.05. Nếu \(p &lt; \alpha\), bác bỏ \(H_0\) và kết luận kết quả có ý nghĩa thống kê (statistically significant).</li>
+      </ol>
+      <aside class="callout warn">
+        <p class="lab">Giá trị p không phải là gì</p>
+        <p>Nó không phải xác suất để \(H_0\) đúng, và \(1 - p\) không phải xác suất để thuốc có tác dụng. Nó là một phát biểu về dữ liệu khi giả định \(H_0\) đúng, chính là cái bẫy nhầm \(P(A \mid B)\) với \(P(B \mid A)\) đã gặp ở Phần 1. Giá trị p nhỏ cũng không cho biết hiệu ứng có đủ lớn để có ý nghĩa thực tế hay không.</p>
+      </aside>
+
+      <h2 id="ttest"><span class="n">04</span>Ví dụ: thuốc so với giả dược</h2>
+      <p class="sub2">Kiểm định t hai mẫu (two-sample t-test), tính tay và bằng cách xáo trộn nhãn</p>
+      <p>Mười sáu bệnh nhân được phân ngẫu nhiên như trong Hình 1. Kết cục là mức giảm huyết áp tâm thu sau 8 tuần, tính bằng mmHg.</p>
+      <p class="cap"><b>Bảng 1.</b> Mức giảm huyết áp tâm thu (mmHg), dữ liệu giả định.</p>
+      <div class="tbl"><table>
+        <tr><th>Nhóm</th><th>Giá trị</th><th>Trung bình</th><th>SD</th></tr>
+        <tr><td><b>Thuốc</b> (n = 8)</td><td class="num">12, 15, 9, 14, 18, 11, 13, 16</td><td class="num">13.5</td><td class="num">2.88</td></tr>
+        <tr><td><b>Giả dược</b> (n = 8)</td><td class="num">5, 8, 3, 10, 6, 4, 9, 7</td><td class="num">6.5</td><td class="num">2.45</td></tr>
+      </table></div>
+      <p>Tính trung bình, nhóm dùng thuốc giảm nhiều hơn 7.0 mmHg. Liệu mức chênh này có lớn hơn những gì may rủi tạo ra? Thống kê \(t\) hai mẫu lấy hiệu số chia cho sai số chuẩn (standard error) của nó, dùng độ lệch chuẩn gộp (pooled SD) \(s_p\) của cả hai nhóm:</p>
+      \[ s_p = \sqrt{\frac{(n_1-1)s_1^2 + (n_2-1)s_2^2}{n_1+n_2-2}} = \sqrt{\frac{7(2.88^2) + 7(2.45^2)}{14}} = 2.67 \tag{1} \]
+      <div class="eq main">
+        <p class="lab">Thống kê t hai mẫu</p>
+        \[ t = \frac{\bar{x}_1 - \bar{x}_2}{s_p\sqrt{\frac{1}{n_1} + \frac{1}{n_2}}} = \frac{13.5 - 6.5}{2.67 \times 0.5} = 5.24 \tag{2} \]
+      </div>
+      <p>Với \(n_1 + n_2 - 2 = 14\) bậc tự do (degrees of freedom), giá trị \(t\) bằng 5.24 cho \(p = 0.00013\). Nếu thuốc không có tác dụng gì, một khác biệt lớn cỡ này chỉ xuất hiện khoảng một lần trong 8,000 thử nghiệm. Ta bác bỏ \(H_0\). Khoảng tin cậy 95% (95% CI) của hiệu số là 4.1 đến 9.9 mmHg. Đây mới là kết quả hữu ích hơn: nó cho biết hiệu ứng có thể lớn cỡ nào.</p>
+      <p><b>Cùng đáp số, không cần công thức.</b> Nếu thuốc không có tác dụng, nhãn "thuốc" và "giả dược" chỉ là tuỳ ý, và mọi cách chia 16 con số thành hai nhóm 8 đều có khả năng như nhau. Có tất cả 12,870 cách chia như vậy. Tính hiệu số trung bình cho từng cách chia rồi đếm xem bao nhiêu cách cho hiệu số cực đoan ít nhất bằng 7.0 (theo cả hai chiều), ta được \(p = 0.00047\). <b>Kiểm định hoán vị</b> (permutation test) này không cần giả định phân phối chuẩn. Nó còn cho thấy bản chất của giá trị p: tỷ lệ những thế giới "không có hiệu ứng" trông giống thế giới của chúng ta.</p>
+      <p><b>Cỡ hiệu ứng (effect size).</b> Hiệu số chia cho độ lệch chuẩn gộp, \(d = 7.0 / 2.67 = 2.6\), được gọi là <b>Cohen's d</b>. Theo quy ước, các giá trị khoảng 0.2, 0.5 và 0.8 được xem là nhỏ, trung bình và lớn, nên thuốc giả định này mạnh đến mức phi thực tế. Thử nghiệm thật hiếm khi thấy hiệu ứng rõ ràng như vậy.</p>
+
+      <h2 id="paired"><span class="n">05</span>Dữ liệu bắt cặp: cùng một bệnh nhân, đo hai lần</h2>
+      <p class="sub2">Vì sao thiết kế quyết định phép kiểm định, và cả kết luận</p>
+      <p>Nhiều nghiên cứu dược đo cùng một đối tượng hai lần: trước và sau điều trị, mắt trái và mắt phải, hoặc hai dạng bào chế cho cùng một người tình nguyện trong <b>nghiên cứu thiết kế chéo</b> (crossover study). Tám bệnh nhân đái tháo đường típ 2 được đo đường huyết lúc đói trước và sau 4 tuần áp dụng một phác đồ mới.</p>
+      <p class="cap"><b>Bảng 2.</b> Đường huyết lúc đói (mmol/L) trước và sau 4 tuần, dữ liệu giả định.</p>
+      <div class="tbl"><table>
+        <tr><th>Bệnh nhân</th><td class="num">1</td><td class="num">2</td><td class="num">3</td><td class="num">4</td><td class="num">5</td><td class="num">6</td><td class="num">7</td><td class="num">8</td></tr>
+        <tr><td><b>Trước</b></td><td class="num">9.8</td><td class="num">11.2</td><td class="num">8.7</td><td class="num">10.5</td><td class="num">12.1</td><td class="num">9.4</td><td class="num">10.9</td><td class="num">11.6</td></tr>
+        <tr><td><b>Sau</b></td><td class="num">9.1</td><td class="num">10.4</td><td class="num">8.5</td><td class="num">9.6</td><td class="num">11.0</td><td class="num">9.0</td><td class="num">10.1</td><td class="num">10.7</td></tr>
+        <tr><td><b>Mức giảm \(d_i\)</b></td><td class="num">0.7</td><td class="num">0.8</td><td class="num">0.2</td><td class="num">0.9</td><td class="num">1.1</td><td class="num">0.4</td><td class="num">0.8</td><td class="num">0.9</td></tr>
+      </table></div>
+      <p><b>Kiểm định t bắt cặp</b> (paired t-test) chỉ làm việc trên tám hiệu số (differences). Trung bình của chúng là \(\bar{d} = 0.725\) mmol/L và SD là \(s_d = 0.29\) mmol/L, nên</p>
+      <div class="eq main">
+        <p class="lab">Thống kê t bắt cặp</p>
+        \[ t = \frac{\bar{d}}{s_d/\sqrt{n}} = \frac{0.725}{0.29/\sqrt{8}} = 7.03, \qquad df = n - 1 = 7, \tag{3} \]
+      </div>
+      <p>cho \(p = 0.0002\) và khoảng tin cậy 95% của mức giảm trung bình là 0.48 đến 0.97 mmol/L.</p>
+      <p>Bây giờ hãy phân tích <i>sai</i> chính 16 con số đó, coi "trước" và "sau" như hai nhóm bệnh nhân riêng biệt. T-test hai mẫu cho \(t = 1.40\), \(p = 0.18\): không có thay đổi có ý nghĩa. Cùng dữ liệu, kết luận ngược nhau. Lý do nhìn thấy ngay trong Bảng 2. Các bệnh nhân khác nhau rất nhiều (trước điều trị, đường huyết dao động từ 8.7 đến 12.1), nhưng tất cả đều giảm, và giảm một lượng khá đồng đều. Kiểm định không bắt cặp coi sự khác biệt lớn giữa các bệnh nhân là nhiễu, và mức giảm chìm mất trong đó. Kiểm định bắt cặp loại bỏ sự khác biệt ấy bằng cách so sánh mỗi bệnh nhân với chính họ.</p>
+      <aside class="callout">
+        <p class="lab">Phiên bản phi tham số</p>
+        <p>Kiểm định Wilcoxon hạng có dấu chỉ dùng dấu và thứ hạng của các hiệu số. Ở đây cả tám mức giảm đều dương, cho \(p = 2/256 = 0.0078\), giá trị p nhỏ nhất mà phép kiểm định này có thể cho với tám cặp.</p>
+      </aside>
+      <aside class="callout warn">
+        <p class="lab">Bắt cặp không đồng nghĩa với có đối chứng</p>
+        <p>Kiểm định bắt cặp cho thấy đường huyết đã giảm. Nó không chứng minh được phác đồ làm đường huyết giảm: chế độ ăn, mùa, sự quan tâm nhiều hơn của nhân viên y tế hay hồi quy về trung bình đều có thể góp phần. Một thiết kế ngẫu nhiên có nhánh đối chứng, hoặc thiết kế chéo trong đó mỗi bệnh nhân cũng nhận giả dược, mới trả lời được câu hỏi nhân quả.</p>
+      </aside>
+
+      <h2 id="chisq"><span class="n">06</span>Kết cục phân loại: kiểm định khi bình phương</h2>
+      <p class="sub2">So sánh tỷ lệ thay vì trung bình</p>
+      <p>Khi kết cục là một phân loại, chẳng hạn khỏi hay không khỏi, không có trung bình nào để so sánh. Thay vào đó ta so sánh tỷ lệ (proportion). Trong một thử nghiệm hai kháng sinh, 31 trên 40 bệnh nhân dùng A khỏi bệnh, và 22 trên 40 bệnh nhân dùng B.</p>
+      <p class="cap"><b>Bảng 3.</b> Tần số quan sát, kèm tần số kỳ vọng khi \(H_0\) đúng trong ngoặc.</p>
+      <div class="tbl"><table>
+        <tr><th></th><th>Kháng sinh A</th><th>Kháng sinh B</th><th>Tổng</th></tr>
+        <tr><td><b>Khỏi</b></td><td class="num">31 (26.5)</td><td class="num">22 (26.5)</td><td class="num">53</td></tr>
+        <tr><td><b>Không khỏi</b></td><td class="num">9 (13.5)</td><td class="num">18 (13.5)</td><td class="num">27</td></tr>
+        <tr><td><b>Tổng</b></td><td class="num">40</td><td class="num">40</td><td class="num">80</td></tr>
+      </table></div>
+      <p>Nếu hai kháng sinh tốt như nhau, tỷ lệ khỏi chung 53/80 sẽ áp dụng cho cả hai, nên ta kỳ vọng \(40 \times 53/80 = 26.5\) ca khỏi ở mỗi nhóm. <b>Thống kê khi bình phương</b> (chi-square statistic) cộng dồn mức chênh giữa mỗi <b>tần số quan sát</b> (observed count) \(O\) và <b>tần số kỳ vọng</b> (expected count) \(E\) tương ứng:</p>
+      <div class="eq main">
+        <p class="lab">Thống kê khi bình phương</p>
+        \[ \chi^2 = \sum \frac{(O - E)^2}{E} = \frac{4.5^2}{26.5} + \frac{4.5^2}{26.5} + \frac{4.5^2}{13.5} + \frac{4.5^2}{13.5} = 4.53, \tag{4} \]
+      </div>
+      <p>với 1 bậc tự do cho bảng 2 × 2, cho \(p = 0.033\). Tỷ lệ khỏi là 77.5% và 55%, chênh lệch 22.5 điểm phần trăm (percentage points), khoảng tin cậy 95% từ 2.4 đến 42.6 điểm.</p>
+      <p>Trông có vẻ là một kết quả rõ ràng, nhưng hãy nhìn kỹ hơn. <b>Kiểm định chính xác Fisher</b> (Fisher's exact test), vốn không dựa vào phép xấp xỉ khi bình phương, cho \(p = 0.058\), còn kiểm định khi bình phương có <b>hiệu chỉnh liên tục (Yates)</b> (continuity correction) cho \(p = 0.059\). Ba phương pháp hợp lý cho kết quả nằm ở cả hai phía của 0.05. Cách tóm tắt trung thực là nêu hiệu ứng và khoảng tin cậy của nó: A có lẽ chữa khỏi nhiều bệnh nhân hơn, nhưng dữ liệu phù hợp với mọi khả năng, từ một lợi thế rất nhỏ đến một lợi thế rất lớn. Đây là lý do phương pháp phân tích phải được ghi trong đề cương, và lý do 0.05 chỉ là một quy ước, không phải ranh giới tuyệt đối.</p>
+      <aside class="callout">
+        <p class="lab">Chọn kiểm định nào cho dữ liệu phân loại?</p>
+        <p>Dùng kiểm định khi bình phương khi mọi tần số kỳ vọng đều từ 5 trở lên, và kiểm định chính xác Fisher khi có tần số nào nhỏ hơn (thường gặp trong độc chất học và với các biến cố bất lợi hiếm gặp). Với dữ liệu có/không bắt cặp, chẳng hạn cùng một nhóm bệnh nhân được xét nghiệm bằng hai phương pháp chẩn đoán, hãy dùng <b>kiểm định McNemar</b> (McNemar's test).</p>
+      </aside>
+
+      <h2 id="errors"><span class="n">07</span>Hai loại sai lầm và lực kiểm định</h2>
+      <p class="sub2">Tính cỡ mẫu trước khi thu thập dữ liệu</p>
+      <p>Một phép kiểm định có thể sai theo hai cách:</p>
+      <p class="cap"><b>Bảng 4.</b> Bốn kết quả có thể xảy ra của một phép kiểm định.</p>
+      <div class="tbl"><table>
+        <tr><th></th><th>\(H_0\) đúng: không có hiệu ứng thật</th><th>\(H_0\) sai: có hiệu ứng thật</th></tr>
+        <tr><td><b>Bác bỏ \(H_0\)</b></td><td><b>Sai lầm loại I</b> (dương tính giả), xác suất \(\alpha\)</td><td>đúng: phát hiện được, xác suất = <b>lực kiểm định</b></td></tr>
+        <tr><td><b>Giữ \(H_0\)</b></td><td>đúng</td><td><b>Sai lầm loại II</b> (âm tính giả), xác suất \(\beta = 1 - \text{power}\)</td></tr>
+      </table></div>
+      <p>\(\alpha\) do bạn tự đặt, thường là 5%. Lực kiểm định (power) thường được nhắm ở mức 80%, và phụ thuộc vào ba yếu tố: độ lớn của hiệu ứng, mức nhiễu (SD) và cỡ mẫu (sample size). Dùng hàm <code>power.t.test</code> của R cho so sánh hai nhóm với \(\alpha = 0.05\):</p>
+      <ul>
+        <li>với 8 bệnh nhân mỗi nhóm và hiệu ứng thật bằng một SD (\(d = 1\)), lực kiểm định chỉ đạt <b>46%</b>; một hiệu ứng có thật sẽ bị bỏ sót nhiều hơn là được phát hiện;</li>
+        <li>muốn đạt lực 80% với \(d = 1\) cần <b>17</b> người mỗi nhóm;</li>
+        <li>với hiệu ứng trung bình, \(d = 0.5\), cần <b>64</b> người mỗi nhóm.</li>
+      </ul>
+      <p>Một nghiên cứu thiếu lực không chỉ yếu. Khi nó tìm ra kết quả "có ý nghĩa", hiệu ứng ước lượng được thường bị phóng đại. Chính vì lý do này, hội đồng đạo đức cho nghiên cứu trên người lẫn trên động vật đều yêu cầu phải có tính toán cỡ mẫu.</p>
+      <aside class="callout">
+        <p class="lab">Một phía hay hai phía?</p>
+        <p>Kiểm định hai phía (two-sided) hỏi "có khác biệt theo chiều nào đó không?". Kiểm định một phía (one-sided) chỉ tìm hiệu ứng theo một chiều và dễ đạt ý nghĩa hơn. Chỉ dùng kiểm định một phía nếu hiệu ứng theo chiều ngược lại sẽ được xử lý y như không có hiệu ứng, và phải quyết định trước khi xem dữ liệu. Khi còn phân vân, hãy dùng kiểm định hai phía.</p>
+      </aside>
+
+      <h2 id="multiple"><span class="n">08</span>Kiểm định nhiều lần và p-hacking</h2>
+      <p class="sub2">Kiểm định đủ nhiều thứ, thế nào cũng có thứ có ý nghĩa</p>
+      <p>Với \(\alpha = 0.05\), mỗi lần kiểm định một giả thuyết không vốn đúng có xác suất 1 trên 20 cho ra dương tính giả. Chạy 20 kiểm định độc lập khi thực ra không có gì xảy ra, xác suất có ít nhất một kết quả "có ý nghĩa" là</p>
+      \[ 1 - 0.95^{20} = 0.64 . \tag{5} \]
+      <p>Đây là <b>tỷ lệ sai lầm toàn họ</b> (family-wise error rate, FWER). Đó cũng là cơ chế của p-hacking, tức xoay xở cách phân tích cho đến khi p lọt dưới 0.05, và nó thường xảy ra mà không hề có ý xấu: đo mười chỉ dấu sinh học, thử ba thời điểm, loại một "giá trị ngoại lai", phân tích riêng nam và nữ, rồi chỉ báo cáo phép so sánh vượt qua ngưỡng 0.05. Cách hiệu chỉnh đơn giản nhất là <b>Bonferroni</b>: với \(m\) phép kiểm định, yêu cầu \(p &lt; \alpha/m\), ở đây là \(0.05/20 = 0.0025\). Tốt hơn nữa, hãy chọn sẵn một kết cục chính trước khi bắt đầu nghiên cứu và đăng ký trước kế hoạch phân tích.</p>
+
+      <h2 id="choose"><span class="n">09</span>Chọn đúng phép kiểm định</h2>
+      <p class="sub2">Ba câu hỏi để thu hẹp lựa chọn</p>
+      <ol class="steps">
+        <li><b>Kết cục thuộc loại nào?</b> Định lượng (cân nặng, nồng độ), phân loại (khỏi hay không khỏi), hay mối liên hệ giữa hai biến định lượng?</li>
+        <li><b>Có bao nhiêu nhóm, và các nhóm độc lập hay bắt cặp?</b> Bắt cặp nghĩa là cùng một đối tượng được đo hai lần (trước và sau), hoặc các đối tượng được ghép thành từng cặp tương đồng.</li>
+        <li><b>Các giả định của phép kiểm định chuẩn (tham số) có được thoả mãn không?</b> Chủ yếu gồm: dữ liệu hoặc phần dư (residuals) có phân phối xấp xỉ chuẩn, độ phân tán tương tự nhau giữa các nhóm, các đơn vị độc lập với nhau. Nếu không, hãy dùng phương án phi tham số (non-parametric), vốn làm việc trên thứ hạng.</li>
+      </ol>
+      <p class="cap"><b>Bảng 5.</b> Bản đồ các phép kiểm định thường gặp.</p>
+      <div class="tbl"><table>
+        <tr><th>Kết cục</th><th>Thiết kế</th><th>Kiểm định chuẩn</th><th>Phương án thay thế (khi giả định không thoả, số đếm nhỏ)</th></tr>
+        <tr><td>Định lượng</td><td>1 nhóm so với một giá trị cố định</td><td>t-test một mẫu</td><td>Wilcoxon hạng có dấu (signed-rank)</td></tr>
+        <tr><td>Định lượng</td><td>2 nhóm độc lập</td><td>t-test hai mẫu (Welch nếu SD khác nhau)</td><td>Mann–Whitney U</td></tr>
+        <tr><td>Định lượng</td><td>2 lần đo bắt cặp</td><td>t-test bắt cặp</td><td>Wilcoxon hạng có dấu</td></tr>
+        <tr><td>Định lượng</td><td>3 nhóm độc lập trở lên</td><td>ANOVA một yếu tố (Phần 3)</td><td>Kruskal–Wallis</td></tr>
+        <tr><td>Định lượng</td><td>3 lần đo lặp lại trở lên</td><td>ANOVA đo lặp lại</td><td>Friedman</td></tr>
+        <tr><td>Định lượng</td><td>hai yếu tố cùng lúc</td><td>ANOVA hai yếu tố</td><td>(thường là mô hình trên thứ hạng hoặc GLM)</td></tr>
+        <tr><td>Phân loại</td><td>2 nhóm độc lập trở lên</td><td>kiểm định khi bình phương (chi-square)</td><td>kiểm định chính xác Fisher (Fisher's exact, khi số đếm nhỏ)</td></tr>
+        <tr><td>Phân loại</td><td>2 lần đo bắt cặp</td><td>kiểm định McNemar</td><td>(McNemar chính xác)</td></tr>
+        <tr><td>Hai biến định lượng</td><td>mối liên hệ</td><td>tương quan Pearson, hồi quy tuyến tính</td><td>tương quan Spearman</td></tr>
+      </table></div>
+      <p>Với thử nghiệm huyết áp: kết cục định lượng, hai nhóm độc lập, SD tương đương và không lệch rõ, nên chọn t-test hai mẫu. Phiên bản Welch cho cùng kết luận (\(p = 0.00014\)), và kiểm định Mann–Whitney cũng vậy (\(p = 0.0005\)).</p>
+      <p><b>Kiểm tra phân phối chuẩn.</b> Với mẫu nhỏ, hãy vẽ dữ liệu ra (biểu đồ chấm, biểu đồ hộp, hoặc <b>biểu đồ Q–Q</b> (Q–Q plot) của phần dư, trong đó dữ liệu chuẩn nằm sát một đường thẳng) thay vì dựa vào một phép kiểm định tính chuẩn. Với 8 giá trị mỗi nhóm, kiểm định Shapiro–Wilk hiếm khi bác bỏ điều gì; với 500 giá trị, nó lại bác bỏ cả những sai lệch nhỏ không đáng kể. T-test khá <b>vững</b> (robust) với độ lệch nhẹ khi các nhóm có cỡ tương đương, nhưng không vững với độ lệch mạnh hay giá trị ngoại lai trong mẫu nhỏ.</p>
+      <aside class="callout warn">
+        <p class="lab">Chọn trước khi nhìn dữ liệu</p>
+        <p>Hãy chọn phép kiểm định dựa trên thiết kế, tốt nhất là ghi sẵn trong đề cương nghiên cứu. Chạy nhiều phép kiểm định rồi giữ lại cái có giá trị p nhỏ nhất cũng là một dạng kiểm định nhiều lần (Mục 8).</p>
+      </aside>
+
+      <h2 id="report"><span class="n">10</span>Báo cáo nhiều hơn một giá trị p</h2>
+      <p class="sub2">Hiệu ứng, độ bất định, phép kiểm định và n</p>
+      <p>Một kết quả đầy đủ cần nêu độ lớn hiệu ứng, khoảng tin cậy của nó, phép kiểm định đã dùng, giá trị thống kê kiểm định và cỡ mẫu. Với thử nghiệm của chúng ta:</p>
+      <aside class="callout">
+        <p class="lab">Ví dụ cách viết</p>
+        <p>Huyết áp tâm thu giảm 13.5 ± 2.9 mmHg (trung bình ± SD, n = 8) ở nhóm dùng thuốc và 6.5 ± 2.4 mmHg ở nhóm giả dược, chênh lệch 7.0 mmHg (95% CI 4.1 đến 9.9; t-test hai mẫu, t(14) = 5.24, p &lt; 0.001).</p>
+      </aside>
+      <p>Khoảng tin cậy và phép kiểm định là hai góc nhìn của cùng một phép tính. Một kiểm định hai phía ở mức \(\alpha = 0.05\) bác bỏ \(H_0\) đúng khi và chỉ khi khoảng tin cậy 95% của hiệu số không chứa số 0. Khoảng tin cậy bổ sung điều mà giá trị p che khuất: hiệu ứng có thể lớn đến mức nào một cách hợp lý, tính bằng đơn vị có ý nghĩa với bệnh nhân hay cơ quan quản lý.</p>
+      <p>Kết quả không có ý nghĩa thống kê cũng được báo cáo theo cách tương tự. Câu "không có khác biệt có ý nghĩa (p = 0.30)" đi kèm CI từ −2 đến +12 mmHg cho thấy nghiên cứu chưa loại trừ được một lợi ích lớn. Nó không phải bằng chứng rằng thuốc vô tác dụng.</p>
+
+      <h2 id="r"><span class="n">11</span>Thực hành với R</h2>
+      <p class="sub2">Các phép kiểm định và phép tính lực kiểm định trong buổi này</p>
+<pre data-lang="R"><code>drug    <- c(12, 15, 9, 14, 18, 11, 13, 16)
+placebo <- c(5, 8, 3, 10, 6, 4, 9, 7)
+
+t.test(drug, placebo, var.equal = TRUE)   # t = 5.24, df = 14, p = 0.00013, CI 4.13 đến 9.87
+t.test(drug, placebo)                     # Welch: p = 0.00014
+wilcox.test(drug, placebo)                # Mann-Whitney: p = 0.0005
+
+# Kiểm định hoán vị: xét mọi cách chia 16 giá trị thành hai nhóm 8
+x <- c(drug, placebo); obs <- mean(drug) - mean(placebo)
+splits <- combn(16, 8)
+diffs  <- apply(splits, 2, function(i) mean(x[i]) - mean(x[-i]))
+mean(abs(diffs) >= abs(obs))              # 0.00047
+
+power.t.test(n = 8, delta = 1, sd = 1)$power       # 0.46
+power.t.test(power = 0.8, delta = 1, sd = 1)$n     # 16.7, vậy cần 17 mỗi nhóm
+power.t.test(power = 0.8, delta = 0.5, sd = 1)$n   # 63.8, vậy cần 64 mỗi nhóm
+
+before <- c(9.8, 11.2, 8.7, 10.5, 12.1, 9.4, 10.9, 11.6)
+after  <- c(9.1, 10.4, 8.5, 9.6, 11.0, 9.0, 10.1, 10.7)
+t.test(before, after, paired = TRUE)      # t = 7.03, df = 7, p = 0.0002
+t.test(before, after, var.equal = TRUE)   # phân tích sai: p = 0.18
+wilcox.test(before, after, paired = TRUE) # p = 0.0078
+
+cure <- matrix(c(31, 9, 22, 18), nrow = 2)   # các cột: A, B
+chisq.test(cure, correct = FALSE)         # X-squared = 4.53, p = 0.033
+chisq.test(cure)$expected                 # 26.5 26.5 / 13.5 13.5
+fisher.test(cure)                         # p = 0.058
+prop.test(c(31, 22), c(40, 40), correct = FALSE)$conf.int   # 0.024 0.426</code></pre>
+
+      <h2 id="sources"><span class="n">A</span>Nguồn và tài liệu đọc thêm</h2>
+      <p class="sub2">Nội dung buổi này lấy từ đâu</p>
+      <p class="ref">Các chủ đề bám theo phần kiểm định giả thuyết và thí nghiệm của học phần <a href="https://web.stanford.edu/class/stats60/">STATS 60</a> tại Stanford (giá trị p, các loại sai lầm, kiểm định nhiều lần, RCT và kết cục tiềm năng, nghiên cứu quan sát), được viết lại với ví dụ dược và sinh học. Bản đồ kiểm định ở Bảng 5 là thực hành chuẩn trong thống kê sinh học. Tài liệu miễn phí cùng trình độ: R. Poldrack, <a href="https://statsthinking21.github.io/statsthinking21-core-site/"><i>Statistical Thinking for the 21st Century</i></a>, các chương về kiểm định giả thuyết và về cỡ hiệu ứng và lực thống kê.</p>
+
+      <h2 id="plan"><span class="n">B</span>Giảng dạy buổi này</h2>
+      <p class="sub2">Kế hoạch giảng dạy (teaching plan) ba giờ dành cho giảng viên</p>
+      <p class="cap"><b>Bảng 6.</b> Phân bổ thời gian gợi ý cho Buổi 2.</p>
+      <div class="tbl"><table>
+        <tr><th>Thời gian</th><th>Nội dung</th><th>Hoạt động</th></tr>
+        <tr><td class="when">0:00–0:35</td><td>Mục 1–2: quan sát và thí nghiệm, thiết kế</td><td>Tìm yếu tố gây nhiễu trong ba nhận định sức khoẻ trên báo; thiết kế lại một nhận định thành RCT</td></tr>
+        <tr><td class="when">0:35–1:20</td><td>Mục 3–5: kiểm định giả thuyết, t-test, dữ liệu bắt cặp</td><td>Xáo 16 tấm thẻ ghi các giá trị của Bảng 1 để cảm nhận kiểm định hoán vị; chạy phân tích bắt cặp và không bắt cặp cho Bảng 2</td></tr>
+        <tr><td class="when">1:20–1:30</td><td colspan="2">Nghỉ giải lao</td></tr>
+        <tr><td class="when">1:30–2:05</td><td>Mục 6–8: khi bình phương, sai lầm và lực kiểm định, kiểm định nhiều lần</td><td>Tính tay các tần số kỳ vọng cho Bảng 3; dùng power.t.test cho một nghiên cứu do cả lớp thiết kế</td></tr>
+        <tr><td class="when">2:05–2:45</td><td>Mục 9–10: chọn phép kiểm định, báo cáo kết quả</td><td>Các nhóm chọn phép kiểm định cho các tình huống ngắn do giảng viên đưa ra, dựa vào Bảng 5, rồi trình bày</td></tr>
+        <tr><td class="when">2:45–3:00</td><td>Tổng kết</td><td>Câu hỏi cuối buổi: "p = 0.03 nghĩa là gì, trong một câu?"</td></tr>
+      </table></div>
+
+      <nav class="post-nav" aria-label="Bài viết khác">
+        <a class="btn g" href="stats-1-from-zero-vi.html">← Phần 1</a>
+        <a class="next" href="stats-3-anova-vi.html"><span>Phần 3</span>ANOVA và các phương pháp liên quan</a>
+      </nav>
+    </article>
+  </div>
+</main>
+
+<footer class="wrap site">
+  <span>© 2026 Nguyen Manh Son</span>
+  <span><a href="mailto:research.nguyenmson276@gmail.com">research.nguyenmson276@gmail.com</a></span>
+</footer>
+</body>
+</html>

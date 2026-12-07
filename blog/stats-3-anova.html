@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ANOVA and its relatives · Nguyen Manh Son</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+<link rel="stylesheet" href="../assets/site.css">
+<script defer src="../assets/post.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Son<span>NM</span></a>
+    <nav class="site" aria-label="Main">
+      <a href="../index.html">Home</a><a href="../publications.html">Publications</a><a href="../talks.html">Talks</a><a href="../open-source.html">Projects</a><a href="../blog.html" aria-current="page">Blog</a><a href="../cv.html">CV</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <header class="post-head">
+    <p class="kicker">Statistics for life sciences · Part 3 of 3</p>
+    <h1>ANOVA and its relatives</h1>
+    <p class="subtitle">Comparing three or more groups: the F test by hand, assumptions, post-hoc tests, and the methods to use when ANOVA does not fit</p>
+    <div class="meta"><span>Dec 2026</span><span>18 min read</span><span>Level: no background needed</span><a class="lang" href="stats-3-anova-vi.html" hreflang="vi" lang="vi">Đọc bản tiếng Việt</a></div>
+    <nav class="series" aria-label="Series">
+      <p class="lab">Statistics for pharmacy and biology students · 3 sessions</p>
+      <ol><li><a href="stats-1-from-zero.html"><b>Part 1</b>Statistics from zero</a></li><li><a href="stats-2-experiments-and-tests.html"><b>Part 2</b>Designing experiments and choosing a test</a></li><li><span class="cur" aria-current="page"><b>Part 3</b>ANOVA and its relatives</span></li></ol>
+    </nav>
+  </header>
+
+  <div class="doc">
+    <nav class="toc" aria-label="Contents">
+      <details>
+        <summary>Contents</summary>
+        <ol><li><a href="#why"><span class="n">01</span>Why not t-tests</a></li><li><a href="#idea"><span class="n">02</span>The idea</a></li><li><a href="#calc"><span class="n">03</span>ANOVA by hand</a></li><li><a href="#assume"><span class="n">04</span>Assumptions</a></li><li><a href="#posthoc"><span class="n">05</span>Post-hoc tests</a></li><li><a href="#family"><span class="n">06</span>The ANOVA family</a></li><li><a href="#twoway"><span class="n">07</span>Two-way ANOVA</a></li><li><a href="#model"><span class="n">08</span>One linear model</a></li><li><a href="#report"><span class="n">09</span>Writing it up</a></li><li><a href="#r"><span class="n">10</span>Try it in R</a></li><li><a href="#next"><span class="n">A</span>Next steps</a></li><li><a href="#sources"><span class="n">B</span>Sources</a></li><li><a href="#plan"><span class="n">C</span>Teaching plan</a></li></ol>
+      </details>
+    </nav>
+
+    <article class="post">
+      <div class="card tldr">
+        <p class="lab">The short version</p>
+        <ul>
+          <li>With three or more groups, running a t-test for every pair inflates false positives. ANOVA asks one question first: is there any difference among the group means?</li>
+          <li>It answers by comparing two spreads: how far the group means are from each other, and how far individuals are from their own group mean. Their ratio is the F statistic.</li>
+          <li>A significant F says "not all means are equal". A post-hoc test (Tukey, Dunnett, Bonferroni) then says which groups differ.</li>
+          <li>When assumptions fail or the design is different, a relative takes over: Welch ANOVA, Kruskal–Wallis, repeated-measures ANOVA, Friedman, two-way ANOVA, ANCOVA.</li>
+          <li>All of these are linear models. A t-test is an ANOVA with two groups, and an ANOVA is a regression on group labels.</li>
+        </ul>
+      </div>
+
+      <aside class="callout">
+        <p class="lab">In this session you will learn to</p>
+        <p>explain why ANOVA exists, compute a one-way ANOVA table by hand, check its assumptions, run and read a post-hoc test, compute a Kruskal–Wallis test by hand, analyse and interpret a two-way design with an interaction, pick the right relative of ANOVA for a given design, and write up the result.</p>
+      </aside>
+
+      <h2 id="why"><span class="n">01</span>Why not just run several t-tests?</h2>
+      <p class="sub2">Every extra comparison is another chance of a false positive</p>
+      <p>A pharmacologist gives diabetic mice either a vehicle (control), a low dose or a high dose of a plant extract, six mice per group, and measures fasting glucose. Three groups means three pairwise comparisons. If each t-test uses \(\alpha = 0.05\) and the extract does nothing, the chance that at least one of them comes out "significant" is roughly</p>
+      \[ 1 - 0.95^{3} = 0.14 , \tag{1} \]
+      <p>almost three times the 5% we intended (this is the family-wise error rate from Part 2). With five groups there are ten pairs and the figure passes 40%. <b>Analysis of variance</b> (ANOVA) avoids this by testing all groups at once, with a single null hypothesis:</p>
+      \[ H_0: \mu_1 = \mu_2 = \cdots = \mu_k \qquad H_1: \text{at least one mean differs.} \tag{2} \]
+
+      <h2 id="idea"><span class="n">02</span>The idea: compare two kinds of spread</h2>
+      <p class="sub2">Between groups versus within groups</p>
+      <p>Figure 1 shows the mouse data. Each dot is one mouse, the solid lines are the group means, and the dashed line is the mean of all 18 mice.</p>
+      <figure>
+        <div class="fig-scroll">
+          <svg class="dg" viewBox="0 0 900 330" role="img" aria-label="Strip plot of fasting glucose in three groups of six mice. Group means fall from 11.97 mmol/L in the control group to 10.23 in the low-dose group and 8.63 in the high-dose group, and each group's mice sit close to their own mean.">
+<line class="e" x1="90" y1="30" x2="90" y2="290"/>
+<line class="e" x1="85" y1="268.3" x2="90" y2="268.3"/><text class="sub" x="78" y="272.3" text-anchor="end">8</text>
+<line class="e" x1="85" y1="225" x2="90" y2="225"/><text class="sub" x="78" y="229" text-anchor="end">9</text>
+<line class="e" x1="85" y1="181.7" x2="90" y2="181.7"/><text class="sub" x="78" y="185.7" text-anchor="end">10</text>
+<line class="e" x1="85" y1="138.3" x2="90" y2="138.3"/><text class="sub" x="78" y="142.3" text-anchor="end">11</text>
+<line class="e" x1="85" y1="95" x2="90" y2="95"/><text class="sub" x="78" y="99" text-anchor="end">12</text>
+<line class="e" x1="85" y1="51.7" x2="90" y2="51.7"/><text class="sub" x="78" y="55.7" text-anchor="end">13</text>
+<text class="sub" x="24" y="160.0" text-anchor="middle" transform="rotate(-90 24 160.0)">glucose (mmol/L)</text>
+<line class="mk d" x1="90" y1="169.6" x2="760" y2="169.6"/><text class="sub" x="764" y="173.6">grand mean 10.28</text>
+<circle class="dot" cx="196" cy="147" r="6"/>
+<circle class="dot" cx="208" cy="129.7" r="6"/>
+<circle class="dot" cx="220" cy="99.3" r="6"/>
+<circle class="dot" cx="232" cy="82" r="6"/>
+<circle class="dot" cx="244" cy="73.3" r="6"/>
+<circle class="dot" cx="226" cy="47.3" r="6"/>
+<line class="mk" x1="170" y1="96.4" x2="270" y2="96.4"/>
+<text class="lbl" x="276" y="100.4">11.97</text>
+<text class="tt" x="220" y="318" text-anchor="middle">Control</text>
+<circle class="dot" cx="416" cy="207.7" r="6"/>
+<circle class="dot" cx="428" cy="190.3" r="6"/>
+<circle class="dot" cx="440" cy="177.3" r="6"/>
+<circle class="dot" cx="452" cy="160" r="6"/>
+<circle class="dot" cx="464" cy="155.7" r="6"/>
+<circle class="dot" cx="446" cy="138.3" r="6"/>
+<line class="mk" x1="390" y1="171.6" x2="490" y2="171.6"/>
+<text class="lbl" x="496" y="175.6">10.23</text>
+<text class="tt" x="440" y="318" text-anchor="middle">Low dose</text>
+<circle class="dot" cx="636" cy="277" r="6"/>
+<circle class="dot" cx="648" cy="259.7" r="6"/>
+<circle class="dot" cx="660" cy="246.7" r="6"/>
+<circle class="dot" cx="672" cy="229.3" r="6"/>
+<circle class="dot" cx="684" cy="220.7" r="6"/>
+<circle class="dot" cx="666" cy="212" r="6"/>
+<line class="mk" x1="610" y1="240.9" x2="710" y2="240.9"/>
+<text class="lbl" x="716" y="244.9">8.63</text>
+<text class="tt" x="660" y="318" text-anchor="middle">High dose</text>
+          </svg>
+        </div>
+        <figcaption><b>Figure 1.</b> Fasting glucose in three groups of six mice (invented data). The group means (solid lines) are far apart compared with the scatter of mice around their own mean. That contrast is exactly what ANOVA measures.</figcaption>
+      </figure>
+      <p>Two sources of variation are visible:</p>
+      <ul>
+        <li><b>Between groups:</b> how far each group mean sits from the grand mean. If the extract works, this is large.</li>
+        <li><b>Within groups:</b> how far each mouse sits from its own group mean. This is biological and measurement noise, present whether or not the extract works.</li>
+      </ul>
+      <p>If \(H_0\) is true, the group means differ only because of noise, so the between-group spread should be about the same size as the within-group spread. ANOVA takes their ratio. A ratio near 1 is what chance produces; a large ratio is evidence of a real difference. Despite its name, ANOVA is a test about means: it uses variances to compare them.</p>
+
+      <h2 id="calc"><span class="n">03</span>Worked example: the ANOVA table by hand</h2>
+      <p class="sub2">Sums of squares, mean squares and F</p>
+      <p class="cap"><b>Table 1.</b> Fasting glucose (mmol/L) after 4 weeks, six mice per group, invented data.</p>
+      <div class="tbl"><table>
+        <tr><th>Group</th><th>Values</th><th>Mean</th><th>SD</th></tr>
+        <tr><td><b>Control</b></td><td class="num">11.2, 12.5, 10.8, 13.1, 11.9, 12.3</td><td class="num">11.97</td><td class="num">0.85</td></tr>
+        <tr><td><b>Low dose</b></td><td class="num">10.1, 9.8, 11.0, 10.5, 9.4, 10.6</td><td class="num">10.23</td><td class="num">0.58</td></tr>
+        <tr><td><b>High dose</b></td><td class="num">8.2, 9.1, 7.8, 8.9, 8.5, 9.3</td><td class="num">8.63</td><td class="num">0.57</td></tr>
+      </table></div>
+      <p>The grand mean of all 18 values is \(\bar{x} = 10.28\). With \(k = 3\) groups of \(n = 6\) (total \(N = 18\)):</p>
+      <p><b>Between-group sum of squares</b>: each group mean's squared distance from the grand mean, weighted by group size.</p>
+      \[ SS_B = \sum_{j} n_j(\bar{x}_j - \bar{x})^2 = 6\big[(11.97-10.28)^2 + (10.23-10.28)^2 + (8.63-10.28)^2\big] = 33.35 \tag{3} \]
+      <p><b>Within-group sum of squares</b>: each value's squared distance from its own group mean, added over all groups. With equal group sizes this is \((n-1)\) times the sum of the group variances.</p>
+      \[ SS_W = \sum_{j}\sum_{i} (x_{ij} - \bar{x}_j)^2 = 5\,(0.85^2 + 0.58^2 + 0.57^2) = 6.96 \tag{4} \]
+      <p>(The equations show rounded means and SDs; the totals 33.35 and 6.96 come from the unrounded values, so a hand calculation with the rounded numbers lands within about 0.1.)</p>
+      <p>Dividing each sum of squares by its degrees of freedom gives a <b>mean square</b>, an average spread: \(MS_B = SS_B/(k-1) = 33.35/2 = 16.68\) and \(MS_W = SS_W/(N-k) = 6.96/15 = 0.464\). The test statistic is their ratio:</p>
+      <div class="eq main">
+        <p class="lab">The F statistic</p>
+        \[ F = \frac{MS_B}{MS_W} = \frac{16.68}{0.464} = 35.9 \tag{5} \]
+      </div>
+      <p>Software sets out the same numbers in an ANOVA table:</p>
+      <p class="cap"><b>Table 2.</b> One-way ANOVA table for the mouse data.</p>
+      <div class="tbl"><table>
+        <tr><th>Source</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>p</th></tr>
+        <tr><td><b>Between groups</b></td><td class="num">33.35</td><td class="num">2</td><td class="num">16.68</td><td class="num">35.9</td><td class="num">1.9 × 10⁻⁶</td></tr>
+        <tr><td><b>Within groups</b></td><td class="num">6.96</td><td class="num">15</td><td class="num">0.464</td><td></td><td></td></tr>
+        <tr><td><b>Total</b></td><td class="num">40.31</td><td class="num">17</td><td></td><td></td><td></td></tr>
+      </table></div>
+      <p>Under \(H_0\), F follows an F distribution with 2 and 15 degrees of freedom, whose 95th percentile is 3.68. Our 35.9 is far beyond it (\(p = 1.9 \times 10^{-6}\)), so at least one group mean differs.</p>
+      <p><b>Effect size.</b> The share of the total variation explained by the groups is \(\eta^2 = SS_B / SS_{\text{total}} = 33.35/40.31 = 0.83\): 83% of the mouse-to-mouse variation in glucose is accounted for by which treatment the mouse received.</p>
+
+      <h2 id="assume"><span class="n">04</span>Check the assumptions</h2>
+      <p class="sub2">Independence, normal residuals, equal spread</p>
+      <p>The F test is reliable when three conditions hold. Check them in this order, because the first matters most.</p>
+      <ol class="steps">
+        <li><b>Independent observations.</b> One mouse, one value; mice randomised to groups. No statistical test can repair a violation (for example several measurements of the same animal treated as separate mice). This is decided by the design.</li>
+        <li><b>Roughly normal residuals.</b> The residuals are each value minus its group mean. Look at a histogram or Q–Q plot of them; a Shapiro–Wilk test can support the plot. Here \(W = 0.97\), \(p = 0.73\): no sign of non-normality. ANOVA tolerates mild departures, especially with equal group sizes.</li>
+        <li><b>Similar spread in each group.</b> Compare the SDs; a common rule of thumb is that the largest should be less than about twice the smallest. Here 0.85 versus 0.57, and both Bartlett's test (\(p = 0.61\)) and Levene's test, which is less sensitive to non-normal data (\(p = 0.54\)), agree.</li>
+      </ol>
+      <aside class="callout warn">
+        <p class="lab">Do not test your way into a result</p>
+        <p>With small samples, assumption tests have little power and pass almost anything; with large ones they flag trivial deviations. Use them alongside plots and knowledge of the measurement, not as an automatic switch.</p>
+      </aside>
+
+      <h2 id="posthoc"><span class="n">05</span>Which groups differ? Post-hoc tests</h2>
+      <p class="sub2">Tukey for all pairs, Dunnett for each dose against control</p>
+      <p>The F test says that not all means are equal, not which ones differ. A <b>post-hoc test</b> compares groups while keeping the family-wise error rate at 5%.</p>
+      <p><b>Tukey's HSD</b> (honestly significant difference) compares every pair. Two means differ if their gap exceeds</p>
+      \[ HSD = q_{0.05;\,k,\,N-k}\,\sqrt{\frac{MS_W}{n}} = 3.67 \times \sqrt{\frac{0.464}{6}} = 1.02 \text{ mmol/L}, \tag{6} \]
+      <p>where \(q\) comes from the studentised range distribution (tables or software). All three gaps are larger than 1.02:</p>
+      <p class="cap"><b>Table 3.</b> Tukey's HSD for the mouse data.</p>
+      <div class="tbl"><table>
+        <tr><th>Comparison</th><th>Difference</th><th>95% CI (family-wise)</th><th>Adjusted p</th></tr>
+        <tr><td>Low dose − Control</td><td class="num">−1.73</td><td class="num">−2.75 to −0.71</td><td class="num">0.0014</td></tr>
+        <tr><td>High dose − Control</td><td class="num">−3.33</td><td class="num">−4.35 to −2.31</td><td class="num">&lt; 0.0001</td></tr>
+        <tr><td>High dose − Low dose</td><td class="num">−1.60</td><td class="num">−2.62 to −0.58</td><td class="num">0.0027</td></tr>
+      </table></div>
+      <p>Both doses lower glucose relative to control, and the high dose lowers it more than the low dose: a dose-response pattern.</p>
+      <ul>
+        <li><b>Dunnett's test</b> compares each treatment only with the control. It is the usual choice in pharmacology and toxicology dose studies, and it is more powerful than Tukey because it makes fewer comparisons.</li>
+        <li><b>Bonferroni</b>-adjusted t-tests work for any small set of planned comparisons; they are simple but conservative.</li>
+        <li><b>Planned contrasts</b>, such as a linear trend across doses, test a specific hypothesis stated before the experiment and are the most powerful option when you have one.</li>
+      </ul>
+
+      <h2 id="family"><span class="n">06</span>The ANOVA family</h2>
+      <p class="sub2">The right relative for each design and each broken assumption</p>
+      <p class="cap"><b>Table 4.</b> One-way ANOVA and its relatives.</p>
+      <div class="tbl"><table>
+        <tr><th>Situation</th><th>Method</th><th>Post-hoc</th></tr>
+        <tr><td>3+ independent groups, assumptions met</td><td><b>One-way ANOVA</b></td><td>Tukey, Dunnett</td></tr>
+        <tr><td>Group SDs clearly unequal</td><td><b>Welch ANOVA</b></td><td>Games–Howell</td></tr>
+        <tr><td>Skewed data, outliers, or ordinal scores</td><td><b>Kruskal–Wallis</b></td><td>Dunn's test</td></tr>
+        <tr><td>Same subjects measured at 3+ time points</td><td><b>Repeated-measures ANOVA</b> or a mixed model</td><td>paired comparisons, Bonferroni</td></tr>
+        <tr><td>Repeated measures, non-normal</td><td><b>Friedman test</b></td><td>Nemenyi, or Wilcoxon with Bonferroni</td></tr>
+        <tr><td>Two factors at once (e.g. dose × sex)</td><td><b>Two-way ANOVA</b></td><td>simple effects, Tukey</td></tr>
+        <tr><td>Groups plus a continuous baseline (e.g. glucose before treatment)</td><td><b>ANCOVA</b></td><td>adjusted means</td></tr>
+        <tr><td>Two groups only</td><td><b>t-test</b> (identical to ANOVA)</td><td>none needed</td></tr>
+      </table></div>
+      <p>Applied to the mouse data, the alternatives agree with the standard ANOVA: Welch ANOVA gives \(F(2,\ 9.8) = 31.2\), \(p = 6 \times 10^{-5}\), and Kruskal–Wallis gives \(H = 14.7\), \(p = 0.0006\). When the assumptions hold, the parametric test has a little more power; when they fail, the alternatives keep their error rates honest.</p>
+
+      <h3>Kruskal–Wallis by hand</h3>
+      <p>The rank-based alternative is easy to compute and shows what "non-parametric" means. Sort all 18 glucose values from smallest to largest and replace each by its rank, 1 to 18. Then add up the ranks in each group.</p>
+      <p class="cap"><b>Table 5.</b> Ranks of the 18 mouse glucose values.</p>
+      <div class="tbl"><table>
+        <tr><th>Group</th><th>Ranks</th><th>Rank sum \(R_j\)</th></tr>
+        <tr><td><b>Control</b></td><td class="num">14, 17, 12, 18, 15, 16</td><td class="num">92</td></tr>
+        <tr><td><b>Low dose</b></td><td class="num">9, 8, 13, 10, 7, 11</td><td class="num">58</td></tr>
+        <tr><td><b>High dose</b></td><td class="num">2, 5, 1, 4, 3, 6</td><td class="num">21</td></tr>
+      </table></div>
+      <p>If the groups did not differ, every group's ranks would average \((N+1)/2 = 9.5\), so each rank sum would be near 57. The Kruskal–Wallis statistic measures how far the rank sums are from that:</p>
+      \[ H = \frac{12}{N(N+1)} \sum_j \frac{R_j^2}{n_j} - 3(N+1) = \frac{12}{18 \times 19} \cdot \frac{92^2 + 58^2 + 21^2}{6} - 57 = 14.75 . \tag{7} \]
+      <p>H is compared with a chi-square distribution with \(k - 1 = 2\) degrees of freedom: \(p = 0.0006\). The follow-up test for Kruskal–Wallis is <b>Dunn's test</b>. With a Holm correction it confirms only high dose versus control (adjusted \(p = 0.0004\)); control versus low dose and low versus high dose both give adjusted \(p = 0.09\).</p>
+      <aside class="callout warn">
+        <p class="lab">Non-parametric is not free</p>
+        <p>Tukey's test found all three differences; Dunn's test found one. Ranks keep the order of the values but throw away how far apart they are, and with six mice per group that costs power. When the assumptions of ANOVA hold, as they do here, the parametric analysis is the better choice. Use rank tests when the data really are skewed, ordinal, or full of outliers.</p>
+      </aside>
+
+      <h3>Repeated measures</h3>
+      <p>If the same mice are measured at weeks 0, 2 and 4, the three values from one mouse are not independent. A repeated-measures ANOVA, or a linear mixed model that handles missing time points better, removes the mouse-to-mouse differences from the noise, which usually makes the test much more sensitive.</p>
+
+      <h3>ANCOVA</h3>
+      <p>If glucose before treatment varies a lot between mice, adding it as a covariate (ANCOVA) compares groups as if they had started from the same baseline. This is often more powerful than analysing change scores, especially when baseline and outcome are only moderately correlated.</p>
+
+      <h2 id="twoway"><span class="n">07</span>Two factors at once: two-way ANOVA</h2>
+      <p class="sub2">Main effects, interaction, and why the lines matter</p>
+      <p>Suppose the extract is now tested in male and female mice: vehicle or extract, crossed with male or female, four mice in each of the four combinations. This <b>factorial design</b> answers two questions with the same 16 animals, which is efficient and, in animal research, ethically preferred.</p>
+      <p class="cap"><b>Table 6.</b> Fasting glucose (mmol/L), four mice per cell, invented data.</p>
+      <div class="tbl"><table>
+        <tr><th></th><th>Male</th><th>Female</th></tr>
+        <tr><td><b>Vehicle</b></td><td class="num">12.1, 12.8, 11.6, 12.5 (mean 12.25)</td><td class="num">12.4, 11.9, 12.9, 12.2 (mean 12.35)</td></tr>
+        <tr><td><b>Extract</b></td><td class="num">9.2, 9.9, 8.8, 9.5 (mean 9.35)</td><td class="num">11.0, 11.6, 10.7, 11.3 (mean 11.15)</td></tr>
+      </table></div>
+      <p>A <b>two-way ANOVA</b> splits the variation into four parts: the effect of treatment, the effect of sex, their <b>interaction</b>, and the residual noise. In model form, each value is</p>
+      \[ y_{ijk} = \mu + \alpha_i + \beta_j + (\alpha\beta)_{ij} + \varepsilon_{ijk} , \tag{8} \]
+      <p>where \(\alpha_i\) is the treatment effect, \(\beta_j\) the sex effect, and \((\alpha\beta)_{ij}\) the extra shift for a particular combination that the two separate effects cannot explain.</p>
+      <p class="cap"><b>Table 7.</b> Two-way ANOVA table.</p>
+      <div class="tbl"><table>
+        <tr><th>Source</th><th>SS</th><th>df</th><th>MS</th><th>F</th><th>p</th><th>Partial η²</th></tr>
+        <tr><td><b>Treatment</b></td><td class="num">16.81</td><td class="num">1</td><td class="num">16.81</td><td class="num">82.7</td><td class="num">&lt; 0.001</td><td class="num">0.87</td></tr>
+        <tr><td><b>Sex</b></td><td class="num">3.61</td><td class="num">1</td><td class="num">3.61</td><td class="num">17.8</td><td class="num">0.001</td><td class="num">0.60</td></tr>
+        <tr><td><b>Treatment × sex</b></td><td class="num">2.89</td><td class="num">1</td><td class="num">2.89</td><td class="num">14.2</td><td class="num">0.003</td><td class="num">0.54</td></tr>
+        <tr><td><b>Residual</b></td><td class="num">2.44</td><td class="num">12</td><td class="num">0.203</td><td></td><td></td><td></td></tr>
+        <tr><td><b>Total</b></td><td class="num">25.75</td><td class="num">15</td><td></td><td></td><td></td><td></td></tr>
+      </table></div>
+      <p>The interaction is significant, and an <b>interaction plot</b> (Figure 2) shows what that means.</p>
+      <figure>
+        <div class="fig-scroll">
+          <div class="key" aria-label="Line legend">
+            <span><i class="sw a"></i>Male mice, solid line</span>
+            <span><i class="sw s"></i>Female mice, dashed line</span>
+          </div>
+          <svg class="dg" viewBox="0 0 900 320" role="img" aria-label="Interaction plot. With vehicle, male and female mice have nearly the same mean glucose, 12.25 and 12.35 mmol/L. With extract, males fall to 9.35 and females to 11.15, so the two lines are not parallel.">
+<line class="e" x1="120" y1="30" x2="120" y2="280"/><line class="e" x1="120" y1="280" x2="780" y2="280"/>
+<line class="e" x1="115" y1="252.2" x2="120" y2="252.2"/><text class="sub" x="108" y="256.2" text-anchor="end">9</text>
+<line class="e" x1="115" y1="196.7" x2="120" y2="196.7"/><text class="sub" x="108" y="200.7" text-anchor="end">10</text>
+<line class="e" x1="115" y1="141.1" x2="120" y2="141.1"/><text class="sub" x="108" y="145.1" text-anchor="end">11</text>
+<line class="e" x1="115" y1="85.6" x2="120" y2="85.6"/><text class="sub" x="108" y="89.6" text-anchor="end">12</text>
+<line class="e" x1="115" y1="30" x2="120" y2="30"/><text class="sub" x="108" y="34" text-anchor="end">13</text>
+<text class="sub" x="40" y="155" text-anchor="middle" transform="rotate(-90 40 155)">glucose (mmol/L)</text>
+<text class="tt" x="250" y="304" text-anchor="middle">Vehicle</text>
+<text class="tt" x="650" y="304" text-anchor="middle">Extract</text>
+<path class="ed" d="M250,71.7 L650,232.8"/>
+<path class="ed2" d="M250,66.1 L650,132.8"/>
+<circle class="dot" cx="250" cy="71.7" r="6"/>
+<circle class="dot" cx="650" cy="232.8" r="6"/>
+<circle class="dot o" cx="250" cy="66.1" r="6"/>
+<circle class="dot o" cx="650" cy="132.8" r="6"/>
+<text class="lbl" x="666" y="236.8">Male 9.35</text>
+<text class="lbl" x="666" y="136.8">Female 11.15</text>
+<text class="sub" x="234" y="58.1" text-anchor="end">Female 12.35</text>
+<text class="sub" x="234" y="87.7" text-anchor="end">Male 12.25</text>
+          </svg>
+        </div>
+        <figcaption><b>Figure 2.</b> Group means from Table 6. Parallel lines would mean the extract has the same effect in both sexes. Here the male line drops much more steeply: the effect of treatment depends on sex, which is what a significant interaction says.</figcaption>
+      </figure>
+      <p>When the interaction is real, the main effects can mislead. The "effect of sex" in Table 7 does not mean females have higher glucose in general: with vehicle the sexes are almost identical (12.25 and 12.35). It appears only because the extract works less well in females. So describe the treatment effect within each sex, using the residual mean square from the two-way model (these are called <b>simple effects</b>):</p>
+      <ul>
+        <li>in males, the extract lowers glucose by 2.90 mmol/L (\(t(12) = -9.10\), \(p &lt; 0.001\));</li>
+        <li>in females, by 1.20 mmol/L (\(t(12) = -3.76\), \(p = 0.003\)).</li>
+      </ul>
+      <p>The extract works in both sexes, but about 2.4 times as strongly in males, a result that a study using only male mice, still common in pharmacology, would have missed. Residuals were approximately normal (Shapiro–Wilk \(p = 0.23\)) and variances similar across the four cells (Levene \(p = 0.91\)).</p>
+      <aside class="callout warn">
+        <p class="lab">A common mistake</p>
+        <p>Running a separate t-test in each sex and reporting "significant in males, not significant in females" does not show that the sexes differ. One p-value of 0.01 and another of 0.08 can come from almost identical effects. The question "does the effect differ between sexes?" is answered only by the interaction test.</p>
+      </aside>
+      <p>This design is <b>balanced</b> (equal numbers in every cell), so the calculation is unambiguous. With unequal cell sizes the sums of squares depend on the order of the factors, and software offers "type II" or "type III" sums of squares; in R, <code>car::Anova()</code> handles this.</p>
+
+      <h2 id="model"><span class="n">08</span>Underneath: it is all one linear model</h2>
+      <p class="sub2">The t-test, ANOVA and regression are the same machine</p>
+      <p>Write each mouse's glucose as a baseline plus a shift for its group plus noise:</p>
+      \[ y_i = \beta_0 + \beta_1\,\text{Low}_i + \beta_2\,\text{High}_i + \varepsilon_i , \tag{9} \]
+      <p>where \(\text{Low}_i\) is 1 for a low-dose mouse and 0 otherwise (a <b>dummy variable</b>), and likewise for High. Fitting this regression to the mouse data gives \(\beta_0 = 11.97\) (the control mean), \(\beta_1 = -1.73\) and \(\beta_2 = -3.33\) (each dose's difference from control), and an overall F test of 35.9 on 2 and 15 degrees of freedom, exactly the ANOVA in Table 2.</p>
+      <p>The same holds for two groups. Running an ANOVA on the blood-pressure data from Part 2 gives \(F = 27.44\), and squaring that study's t statistic gives \(5.238^2 = 27.44\). With two groups, \(F = t^2\) and the p-values are identical.</p>
+      <aside class="callout">
+        <p class="lab">Why this matters</p>
+        <p>Once you see ANOVA as a linear model, the relatives in Table 4 stop being a list to memorise. Two-way ANOVA adds a second set of dummy variables and their products; ANCOVA adds a continuous predictor; mixed models add a term for each subject. The same software function (<code>lm</code> in R) fits most of them.</p>
+      </aside>
+
+      <h2 id="report"><span class="n">09</span>Writing it up</h2>
+      <p class="sub2">What a reader needs to judge the result</p>
+      <aside class="callout">
+        <p class="lab">Example write-up</p>
+        <p>Fasting glucose differed between groups (one-way ANOVA, F(2, 15) = 35.9, p &lt; 0.001, η² = 0.83). Tukey's post-hoc test showed lower glucose with the low dose (−1.73 mmol/L, 95% CI −2.75 to −0.71, p = 0.001) and the high dose (−3.33 mmol/L, 95% CI −4.35 to −2.31, p &lt; 0.001) than with vehicle, and lower glucose with the high dose than the low dose (−1.60 mmol/L, p = 0.003). Residuals were approximately normal and group variances similar. Data are mean ± SD, n = 6 mice per group.</p>
+      </aside>
+      <p>Plot the individual points as in Figure 1, not bar charts with error bars: with six animals per group, readers should see all six.</p>
+
+      <h2 id="r"><span class="n">10</span>Try it in R</h2>
+      <p class="sub2">Every analysis in this session</p>
+<pre data-lang="R"><code>glucose <- c(11.2, 12.5, 10.8, 13.1, 11.9, 12.3,   # control
+             10.1,  9.8, 11.0, 10.5,  9.4, 10.6,   # low dose
+              8.2,  9.1,  7.8,  8.9,  8.5,  9.3)   # high dose
+group <- factor(rep(c("Control", "Low", "High"), each = 6),
+                levels = c("Control", "Low", "High"))
+
+fit <- aov(glucose ~ group)
+summary(fit)                    # F = 35.94 on 2 and 15 df, p = 1.9e-06
+TukeyHSD(fit)                   # all three pairs differ
+
+shapiro.test(residuals(fit))    # W = 0.966, p = 0.73
+bartlett.test(glucose ~ group)  # p = 0.61
+
+oneway.test(glucose ~ group)    # Welch ANOVA: F = 31.2, p = 5.7e-05
+kruskal.test(glucose ~ group)   # Kruskal-Wallis: H = 14.7, p = 0.00063
+
+summary(lm(glucose ~ group))    # the same model as a regression
+# Dunnett's test needs an add-on package, e.g. DescTools::DunnettTest(glucose, group)
+
+rank(glucose)                   # Table 5
+tapply(rank(glucose), group, sum)   # 92 58 21
+
+# These lines need the packages car and rstatix: install.packages(c("car", "rstatix"))
+car::leveneTest(glucose ~ group)                     # p = 0.54
+d <- data.frame(glucose, group)
+rstatix::dunn_test(d, glucose ~ group, p.adjust.method = "holm")
+rstatix::games_howell_test(d, glucose ~ group)       # follow-up to Welch ANOVA
+
+# Two-way ANOVA (Table 6)
+g2 <- c(12.1, 12.8, 11.6, 12.5,  12.4, 11.9, 12.9, 12.2,   # vehicle: male, female
+         9.2,  9.9,  8.8,  9.5,  11.0, 11.6, 10.7, 11.3)   # extract: male, female
+treat <- factor(rep(c("Vehicle", "Extract"), each = 8), levels = c("Vehicle", "Extract"))
+sex   <- factor(rep(rep(c("Male", "Female"), each = 4), 2), levels = c("Male", "Female"))
+fit2 <- aov(g2 ~ treat * sex)
+summary(fit2)                   # treat F = 82.7, sex F = 17.8, interaction F = 14.2
+interaction.plot(treat, sex, g2)   # Figure 2</code></pre>
+
+      <h2 id="next"><span class="n">A</span>Where to go next</h2>
+      <p class="sub2">After the three sessions</p>
+      <p>You now have the core of most statistical analyses in pharmacy and biology papers: describe the data, design a fair comparison, pick a test that matches the design, and report effects with their uncertainty. Natural next steps are linear regression with several predictors, logistic regression for yes/no outcomes, survival analysis for time-to-event data, and dose-response curve fitting for IC<sub>50</sub> and EC<sub>50</sub>.</p>
+
+      <h2 id="sources"><span class="n">B</span>Sources and further reading</h2>
+      <p class="sub2">Where this session comes from</p>
+      <p class="ref">Parts 1 and 2 follow the arc of Stanford's <a href="https://web.stanford.edu/class/stats60/">STATS 60</a>. ANOVA is not part of that course; this session extends the series using standard biostatistics practice, so the methods here can be found in any applied statistics textbook. Free reading: R. Poldrack, <a href="https://statsthinking21.github.io/statsthinking21-core-site/"><i>Statistical Thinking for the 21st Century</i></a>, the chapter on comparing means, which also presents the t-test and ANOVA as linear models.</p>
+
+      <h2 id="plan"><span class="n">C</span>Teaching this session</h2>
+      <p class="sub2">A three-hour plan for instructors</p>
+      <p class="cap"><b>Table 8.</b> Suggested timing for Session 3.</p>
+      <div class="tbl"><table>
+        <tr><th>Time</th><th>Content</th><th>Activity</th></tr>
+        <tr><td class="when">0:00–0:30</td><td>Sections 1–2: why ANOVA, between versus within</td><td>Simulate 20 "drug does nothing" experiments with 5 groups and count how often some pair of t-tests is significant</td></tr>
+        <tr><td class="when">0:30–1:15</td><td>Sections 3–4: the ANOVA table, assumptions</td><td>Fill in Table 2 by hand in groups; check residual plots in R</td></tr>
+        <tr><td class="when">1:15–1:25</td><td colspan="2">Break</td></tr>
+        <tr><td class="when">1:25–2:05</td><td>Sections 5–6: post-hoc tests, Kruskal–Wallis</td><td>Rank the data for Table 5 on paper; compare Tukey and Dunn results and discuss why they differ</td></tr>
+        <tr><td class="when">2:05–2:45</td><td>Sections 7–8: two-way ANOVA, linear models</td><td>Sketch interaction plots for "no interaction" and "interaction" before seeing Figure 2; fit both models with lm()</td></tr>
+        <tr><td class="when">2:45–3:00</td><td>Recap of the series</td><td>Each student writes up one analysis in the format of Section 9</td></tr>
+      </table></div>
+
+      <nav class="post-nav" aria-label="More posts">
+        <a class="btn g" href="stats-2-experiments-and-tests.html">← Part 2</a>
+        <a class="next" href="../blog.html"><span>Series complete</span>Back to all posts</a>
+      </nav>
+    </article>
+  </div>
+</main>
+
+<footer class="wrap site">
+  <span>© 2026 Nguyen Manh Son</span>
+  <span><a href="mailto:research.nguyenmson276@gmail.com">research.nguyenmson276@gmail.com</a></span>
+</footer>
+</body>
+</html>

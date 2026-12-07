@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quantum Natural Gradient, explained from the ground up · Nguyen Manh Son</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+<link rel="stylesheet" href="../assets/site.css">
+<script defer src="../assets/post.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Son<span>NM</span></a>
+    <nav class="site" aria-label="Main">
+      <a href="../index.html">Home</a><a href="../publications.html">Publications</a><a href="../talks.html">Talks</a><a href="../open-source.html">Projects</a><a href="../blog.html" aria-current="page">Blog</a><a href="../cv.html">CV</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <header class="post-head">
+    <p class="kicker">Paper walkthrough · Quantum ML</p>
+    <h1>Quantum Natural Gradient, explained from the ground up</h1>
+    <p class="subtitle">Why gradient descent takes uneven steps on quantum circuits, and how measuring steps in the space of quantum states fixes it</p>
+    <div class="meta"><span>Dec 2026</span><span>15 min read</span><span>Level: beginner</span></div>
+    <div class="paper">
+      <div>
+        <p class="lab">The paper</p>
+        <p class="t">Quantum Natural Gradient</p>
+        <p class="w">J. Stokes, J. Izaac, N. Killoran, G. Carleo · <i>Quantum</i> 4, 269 (2020)</p>
+      </div>
+      <div class="pills">
+        <a class="pill" href="https://doi.org/10.22331/q-2020-05-25-269">DOI</a>
+        <a class="pill" href="https://arxiv.org/abs/1909.02108">arXiv:1909.02108</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="doc">
+    <nav class="toc" aria-label="Contents">
+      <details>
+        <summary>Contents</summary>
+        <ol>
+          <li><a href="#problem"><span class="n">01</span>The problem</a></li>
+          <li><a href="#assumption"><span class="n">02</span>The hidden assumption</a></li>
+          <li><a href="#natural"><span class="n">03</span>Natural gradient</a></li>
+          <li><a href="#states"><span class="n">04</span>Quantum states</a></li>
+          <li><a href="#update"><span class="n">05</span>The update rule</a></li>
+          <li><a href="#example"><span class="n">06</span>Worked example</a></li>
+          <li><a href="#measuring"><span class="n">07</span>Measuring the metric</a></li>
+          <li><a href="#algorithm"><span class="n">08</span>The algorithm</a></li>
+          <li><a href="#experiments"><span class="n">09</span>Experiments</a></li>
+          <li><a href="#limits"><span class="n">10</span>Limitations</a></li>
+          <li><a href="#try"><span class="n">11</span>Try it yourself</a></li>
+          <li><a href="#glossary"><span class="n">A</span>Glossary</a></li>
+          <li><a href="#reference"><span class="n">B</span>Reference</a></li>
+        </ol>
+      </details>
+    </nav>
+
+    <article class="post">
+      <div class="card tldr">
+        <p class="lab">The short version</p>
+        <ul>
+          <li>Training a variational quantum circuit means tuning rotation angles \(\theta\) so that a measured energy goes down.</li>
+          <li>Plain gradient descent measures every step in angle space, where all directions count the same. But the same change in angle can move the quantum state a lot or not at all, depending on where you are.</li>
+          <li>Quantum natural gradient measures steps in the space of quantum states instead, using the Fubini–Study metric \(g\). The update becomes \(\theta \leftarrow \theta - \eta\, g^{-1} \nabla L\).</li>
+          <li>The paper shows how to measure an approximation of \(g\) on the quantum device itself. In their tests it reaches the minimum in far fewer iterations than gradient descent or Adam.</li>
+        </ul>
+      </div>
+
+      <aside class="callout">
+        <p class="lab">Before you start</p>
+        <p>You need vectors and matrices, what a gradient is, and the idea that a qubit's state is a vector of complex numbers. Everything else is built up step by step, and a <a href="#glossary">glossary</a> sits at the end.</p>
+      </aside>
+
+      <h2 id="problem"><span class="n">01</span>The problem: training a quantum circuit</h2>
+      <p class="sub2">Hybrid loops, rotation angles and an energy to minimise</p>
+      <p>Today's quantum computers are small and noisy, so many algorithms for them are <b>hybrid</b>. A quantum circuit with adjustable gates prepares a state, a classical computer reads the measured results and decides how to adjust the gates, and the loop repeats. The variational quantum eigensolver (VQE), QAOA and quantum neural networks all work this way.</p>
+      <p>The adjustable gates are usually rotations, each with an angle. Collect all angles into a vector \(\theta\). Starting from the all-zeros state \(|0\rangle\), the circuit \(U(\theta)\) prepares</p>
+      \[ |\psi_\theta\rangle = U(\theta)\,|0\rangle . \tag{1} \]
+      <p>We want the state with the lowest energy for some Hermitian operator \(H\) (a Hamiltonian, or any observable we want to minimise). The paper writes the cost as</p>
+      \[ L(\theta) = \tfrac{1}{2}\,\langle \psi_\theta |\, H \,|\psi_\theta\rangle . \tag{2} \]
+      <p>The quantum computer can estimate \(L(\theta)\) and its gradient by running the circuit many times and averaging the measurements. The open question is how the classical side should use that information to choose the next \(\theta\).</p>
+
+      <figure>
+        <div class="fig-scroll">
+          <div class="key" aria-label="Colour legend">
+            <span><i class="sw d"></i>Runs on the quantum device</span>
+            <span><i class="sw s"></i>Runs on a classical computer</span>
+            <span><i class="sw a"></i>What quantum natural gradient adds</span>
+          </div>
+          <svg class="dg" viewBox="0 0 900 190" role="img" aria-label="The hybrid loop: classical parameters go to the quantum circuit, measurements give the gradient and the metric, the classical computer solves for a natural step, and the loop repeats.">
+            <defs>
+              <marker id="q1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+              <marker id="q1d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="ahd" d="M0,0 L10,5 L0,10 z"/></marker>
+            </defs>
+            <rect class="bs" x="16" y="40" width="180" height="64" rx="6"/>
+            <text class="tt" x="106" y="67" text-anchor="middle">Parameters θ</text>
+            <text class="sub" x="106" y="87" text-anchor="middle">rotation angles</text>
+            <line class="ed" x1="196" y1="72" x2="234" y2="72" marker-end="url(#q1d)"/>
+            <rect class="bd" x="236" y="40" width="180" height="64" rx="6"/>
+            <text class="tt" x="326" y="67" text-anchor="middle">Run the circuit</text>
+            <text class="sub" x="326" y="87" text-anchor="middle">prepare ψ(θ) = U(θ)|0⟩</text>
+            <line class="ed" x1="416" y1="72" x2="454" y2="72" marker-end="url(#q1d)"/>
+            <rect class="bd" x="456" y="40" width="180" height="64" rx="6"/>
+            <text class="tt" x="546" y="67" text-anchor="middle">Measure</text>
+            <text class="sub" x="546" y="87" text-anchor="middle">gradient ∇L and metric g</text>
+            <line class="ed" x1="636" y1="72" x2="674" y2="72" marker-end="url(#q1d)"/>
+            <rect class="ba" x="676" y="40" width="208" height="64" rx="6"/>
+            <text class="tt on" x="780" y="67" text-anchor="middle">Natural step</text>
+            <text class="on" x="780" y="87" text-anchor="middle">solve g Δθ = −η ∇L</text>
+            <polyline class="e" points="780,104 780,150 106,150 106,106" marker-end="url(#q1)"/>
+            <text class="sub" x="443" y="172" text-anchor="middle">θ ← θ + Δθ, repeat until the energy stops falling</text>
+          </svg>
+        </div>
+        <figcaption><b>Figure 1.</b> The hybrid loop. Plain gradient descent skips the metric and steps straight along −∇L; quantum natural gradient also measures g and uses it to reshape the step.</figcaption>
+      </figure>
+
+      <h2 id="assumption"><span class="n">02</span>The hidden assumption in gradient descent</h2>
+      <p class="sub2">Every step is measured in angles, not in states</p>
+      <p>Vanilla gradient descent updates the parameters by</p>
+      <div class="eq main">
+        <p class="lab">Gradient descent</p>
+        \[ \theta_{t+1} = \theta_t - \eta\, \nabla L(\theta_t), \tag{3} \]
+      </div>
+      <p>where \(\eta\) is the learning rate. A useful way to see where this rule comes from: it is the exact answer to a small optimisation problem,</p>
+      \[ \theta_{t+1} = \arg\min_{\theta}\; \Big[\, \langle \theta - \theta_t,\, \nabla L(\theta_t)\rangle + \frac{1}{2\eta}\, \lVert \theta - \theta_t \rVert^2 \,\Big]. \tag{4} \]
+      <p>The first term says "go downhill". The second says "but don't go too far". The catch is in how "far" is measured: \(\lVert\cdot\rVert\) is the ordinary Euclidean length in parameter space, so a change of 0.1 radians in any angle costs exactly the same.</p>
+      <aside class="callout">
+        <p class="lab">Intuition</p>
+        <p>That is rarely true for what we actually care about, which is the quantum state. Think of a world map in the Mercator projection: one centimetre on the map near the poles covers far less ground than one centimetre near the equator. Parameter space is the map; the space of quantum states is the ground. Gradient descent takes equal steps on the map, so on the ground its steps are sometimes huge and sometimes almost nothing.</p>
+      </aside>
+      <p>In circuits this happens all the time, because whether a rotation changes the state depends on the state it acts on. If a qubit already points along the \(y\) axis of the Bloch sphere, rotating it about \(y\) does nothing at all. <a href="#example">Section 6</a> works through exactly this case.</p>
+
+      <h2 id="natural"><span class="n">03</span>The classical idea: natural gradient</h2>
+      <p class="sub2">Measure a step by how much the model's output changes</p>
+      <p>The fix comes from classical statistics. In 1998 Shun-ichi Amari proposed measuring a step not by how much the parameters change, but by how much the model's <i>output</i> changes. For a model that outputs a probability distribution \(p_\theta(x)\), the right ruler is the <b>Fisher information matrix</b>:</p>
+      \[ I_{ij}(\theta) = \sum_x p_\theta(x)\, \frac{\partial \log p_\theta(x)}{\partial \theta_i}\, \frac{\partial \log p_\theta(x)}{\partial \theta_j}. \tag{5} \]
+      <p>For a small step \(\delta\), the quantity \(\tfrac12 \delta^\top I\, \delta\) tells you how different the new distribution is from the old one. Putting this in place of \(\lVert\delta\rVert^2\) in problem (4) gives the natural gradient update</p>
+      <div class="eq main">
+        <p class="lab">Natural gradient (Amari, 1998)</p>
+        \[ \theta_{t+1} = \theta_t - \eta\, I(\theta_t)^{-1}\, \nabla L(\theta_t). \tag{6} \]
+      </div>
+      <p>Its key property is <b>reparametrisation invariance</b>: if you describe the same model with different parameters, for example degrees instead of radians or some stretched coordinates, the natural gradient moves the model in the same way. Gradient descent does not.</p>
+
+      <h2 id="states"><span class="n">04</span>From probabilities to quantum states</h2>
+      <p class="sub2">The Fubini–Study metric, a ruler for quantum states</p>
+      <p>A quantum state is a unit vector, but two vectors that differ only by a global phase, \(|\psi\rangle\) and \(e^{i\varphi}|\psi\rangle\), describe the same physical state. The natural distance between pure states respects this. It is the <b>Fubini–Study distance</b>:</p>
+      \[ d(\psi, \phi) = \arccos \big|\langle \psi | \phi \rangle\big| . \tag{7} \]
+      <p>The absolute value throws the phase away. Identical states have distance 0; orthogonal states, which can be told apart perfectly, have the largest possible distance \(\pi/2\).</p>
+      <p>Zooming in on two states that are very close gives a matrix, just as the Fisher information comes from zooming in on two close distributions. The paper calls it the <b>quantum geometric tensor</b> (QGT):</p>
+      \[ G_{ij}(\theta) = \langle \partial_i \psi_\theta \,|\, \partial_j \psi_\theta \rangle - \langle \partial_i \psi_\theta \,|\, \psi_\theta \rangle \langle \psi_\theta \,|\, \partial_j \psi_\theta \rangle . \tag{8} \]
+      <p>Read it as: the first term measures how fast the state vector changes; the second term subtracts the part of that change that is only a phase rotation, which is physically invisible. The metric used for optimisation is the real part,</p>
+      \[ g_{ij}(\theta) = \operatorname{Re}\, G_{ij}(\theta), \tag{9} \]
+      <p>called the <b>Fubini–Study metric tensor</b>.</p>
+      <aside class="callout">
+        <p class="lab">Link to the classical case</p>
+        <p>If a state's amplitudes are real and non-negative, \(|\psi_\theta\rangle = \sum_x \sqrt{p_\theta(x)}\,|x\rangle\), the paper shows that \(G_{ij} = \tfrac14 I_{ij}\). So the quantum metric contains the Fisher information as a special case, and quantum natural gradient really is the quantum generalisation of natural gradient.</p>
+      </aside>
+
+      <h2 id="update"><span class="n">05</span>The update rule</h2>
+      <p class="sub2">One linear system per step</p>
+      <p>Swap the Euclidean length for the Fubini–Study metric in problem (4):</p>
+      \[ \theta_{t+1} = \arg\min_{\theta}\; \Big[\, \langle \theta - \theta_t,\, \nabla L(\theta_t)\rangle + \frac{1}{2\eta}\, \lVert \theta - \theta_t \rVert^2_{g(\theta_t)} \,\Big], \qquad \lVert x \rVert^2_{g} = \langle x,\, g\,x \rangle . \tag{10} \]
+      <p>Setting the derivative to zero gives a linear system,</p>
+      \[ g(\theta_t)\,(\theta_{t+1} - \theta_t) = -\eta\, \nabla L(\theta_t), \tag{11} \]
+      <p>with the closed-form solution</p>
+      <div class="eq main">
+        <p class="lab">Quantum natural gradient</p>
+        \[ \theta_{t+1} = \theta_t - \eta\, g^{+}(\theta_t)\, \nabla L(\theta_t), \tag{12} \]
+      </div>
+      <p>where \(g^{+}\) is the pseudo-inverse. The pseudo-inverse matters because \(g\) can be singular: some directions in parameter space may not change the state at all. In practice the authors solve the linear system (11) directly rather than forming \(g^{+}\), which is cheaper and more stable.</p>
+      <aside class="callout">
+        <p class="lab">Physics connection</p>
+        <p>As the learning rate \(\eta\) goes to zero, the paper shows these dynamics become <b>imaginary-time evolution</b> restricted to the states the circuit can reach. Imaginary-time evolution is a standard way to cool a quantum system towards its ground state, so the method has a clear physical meaning, not just an optimisation one.</p>
+      </aside>
+
+      <h2 id="example"><span class="n">06</span>A worked example you can check by hand</h2>
+      <p class="sub2">One qubit, two rotations</p>
+      <p>Take one qubit, apply \(R_X(\theta_1)\) and then \(R_Y(\theta_2)\) to \(|0\rangle\), and measure \(Z\). Dropping the factor \(\tfrac12\) to keep the numbers clean, the cost and its gradient are</p>
+      \[ L(\theta) = \langle Z \rangle = \cos\theta_1 \cos\theta_2, \qquad \nabla L = \begin{pmatrix} -\sin\theta_1 \cos\theta_2 \\ -\cos\theta_1 \sin\theta_2 \end{pmatrix}. \tag{13} \]
+      <p>The Fubini–Study metric for this circuit works out to be diagonal:</p>
+      \[ g(\theta) = \begin{pmatrix} \tfrac14 & 0 \\ 0 & \tfrac14 \cos^2\theta_1 \end{pmatrix}. \tag{14} \]
+      <p>The second entry is the interesting one. It says that how much \(\theta_2\) moves the state depends on \(\theta_1\):</p>
+      <p class="cap"><b>Table 1.</b> How strongly \(\theta_2\) moves the state, for three values of \(\theta_1\).</p>
+      <div class="tbl"><table>
+        <tr><th>\(\theta_1\)</th><th>\(g_{22}\)</th><th>What it means</th></tr>
+        <tr><td class="when">0.1</td><td class="num">0.2475</td><td>\(\theta_2\) moves the state almost as much as \(\theta_1\) does</td></tr>
+        <tr><td class="when">0.7</td><td class="num">0.1463</td><td>the same change in \(\theta_2\) now moves the state much less</td></tr>
+        <tr><td class="when">\(\pi/2\)</td><td class="num">0</td><td>the qubit points along \(y\); rotating about \(y\) does nothing</td></tr>
+      </table></div>
+      <p>The natural gradient step divides each gradient component by how much that parameter moves the state:</p>
+      \[ g^{-1}\nabla L = \begin{pmatrix} -4\sin\theta_1\cos\theta_2 \\ -4\,\sin\theta_2 / \cos\theta_1 \end{pmatrix}. \tag{15} \]
+      <p>When \(\theta_2\) only weakly moves the state, quantum natural gradient compensates with a bigger step in \(\theta_2\), so that every step changes the state by a similar amount. Gradient descent, which ignores \(g\), crawls in exactly the directions where the state responds weakly.</p>
+      <aside class="callout warn">
+        <p class="lab">Caveat</p>
+        <p>Near \(\theta_1 = \pi/2\) the second component of (15) grows without bound, because \(g\) is close to singular. Implementations therefore often add a small constant to the diagonal of \(g\) before solving.</p>
+      </aside>
+
+      <h2 id="measuring"><span class="n">07</span>Measuring the metric on a quantum computer</h2>
+      <p class="sub2">Covariances of generators, one measurement setting per layer</p>
+      <p>The formula for \(G\) involves derivatives of the state vector, which a quantum computer cannot hand you directly. The paper's main technical contribution is a way to obtain the important part of \(g\) from ordinary measurements.</p>
+      <h3>Layers</h3>
+      <p>Write the circuit as \(L\) layers. Each layer has a fixed part \(W_l\) (for example entangling gates) followed by a parametrised part \(V_l(\theta_l)\) whose gates commute with each other:</p>
+      \[ U(\theta) = V_L(\theta_L)\, W_L \cdots V_1(\theta_1)\, W_1 . \tag{16} \]
+      <p>Each parametrised gate has a <b>generator</b> \(K_i\), a Hermitian operator such that differentiating the gate brings down a factor \(-iK_i\). For a Pauli rotation \(R_P(\theta) = e^{-i\theta P/2}\), the generator is simply \(K = P/2\).</p>
+      <h3>Block-diagonal approximation</h3>
+      <p>Ignore the entries of \(g\) that couple parameters in different layers. What remains is one block per layer, and each block is</p>
+      <div class="eq main">
+        <p class="lab">Metric block, one per layer</p>
+        \[ g^{(l)}_{ij} = \langle \psi_l |\, K_i K_j \,| \psi_l \rangle - \langle \psi_l |\, K_i \,| \psi_l \rangle \langle \psi_l |\, K_j \,| \psi_l \rangle , \tag{17} \]
+      </div>
+      <p>where \(|\psi_l\rangle\) is the state just before the layer's rotations act. If you have met statistics before, this is a <b>covariance matrix</b>: the metric block is the covariance of the generators, measured in the state the layer sees. A generator with zero variance in that state cannot change it, which is exactly the situation of \(\theta_2\) at \(\theta_1 = \pi/2\) in the example.</p>
+      <aside class="callout">
+        <p class="lab">Check against Eq. (14)</p>
+        <p>Layer 1 sees \(|0\rangle\) with generator \(X/2\): the variance is \(\tfrac14(1 - \langle X\rangle^2) = \tfrac14\). Layer 2 sees \(R_X(\theta_1)|0\rangle\), where \(\langle Y \rangle = -\sin\theta_1\), with generator \(Y/2\): the variance is \(\tfrac14(1 - \sin^2\theta_1) = \tfrac14\cos^2\theta_1\). Both match the full metric; in this small example the block-diagonal approximation happens to be exact.</p>
+      </aside>
+      <h3>One measurement per layer</h3>
+      <p>For a layer of single-qubit Pauli rotations, every term needed, \(P_i\) and \(P_iP_j\), commutes with every other. Commuting observables can be measured together: rotate the state into their shared basis and measure every qubit in the \(Z\) basis. So instead of preparing the state \(n(n+1)/2\) times, one measurement setting per layer is enough. A cheaper <b>diagonal approximation</b> keeps only the variances \(\langle K_i^2\rangle - \langle K_i\rangle^2\).</p>
+
+      <h2 id="algorithm"><span class="n">08</span>The algorithm in three steps</h2>
+      <p class="sub2">From circuit graph to parameter update</p>
+      <ol class="steps">
+        <li>Represent the circuit as a graph of gates and group gates that do not depend on each other into layers.</li>
+        <li>For each layer, find the generators \(K_i\) and build the sub-circuit that prepares \(|\psi_l\rangle\).</li>
+        <li>Measure the block (all covariances, using the shared basis) or only the diagonal (the variances), then solve \(g\,\Delta\theta = -\eta \nabla L\) on the classical computer.</li>
+      </ol>
+      <p>The gradient itself comes from the parameter-shift rule, which needs two circuit evaluations per parameter. With \(d\) parameters and \(L\) layers, one step therefore costs about \(2d + L\) circuit evaluations, compared with \(2d\) for gradient descent. The metric adds only \(L\).</p>
+      <p class="cap"><b>Table 2.</b> What each optimiser measures a step in, and what one step costs.</p>
+      <div class="tbl"><table>
+        <tr><th>Optimiser</th><th>Measures a step in</th><th>Circuit evaluations per step</th></tr>
+        <tr><td><b>Gradient descent</b></td><td>parameter space (Euclidean)</td><td>\(2d\)</td></tr>
+        <tr><td><b>Adam</b></td><td>parameter space, rescaled by running averages of past gradients</td><td>\(2d\)</td></tr>
+        <tr><td><b>Quantum natural gradient</b></td><td>state space (Fubini–Study)</td><td>\(2d + L\)</td></tr>
+      </table></div>
+
+      <h2 id="experiments"><span class="n">09</span>What the experiments show</h2>
+      <p class="sub2">Wider and deeper circuits, 8192 shots per estimate</p>
+      <p>The test circuit starts with a fixed layer of \(R_Y(\pi/4)\) gates on \(n\) qubits, followed by \(L\) layers of randomly chosen Pauli rotations interleaved with ladders of controlled-Z gates. The goal is to minimise \(\langle Z_1 Z_2\rangle\), whose minimum is \(-1\). Every expectation value is estimated from 8192 measurements, and everything is implemented in PennyLane. Four optimisers are compared: gradient descent, Adam, and quantum natural gradient with the block-diagonal and the diagonal metric.</p>
+      <ul>
+        <li><b>More qubits</b> (\(n = 7, 9, 11\), \(L = 5\)): gradient descent fails to reach the minimum in every case. Adam gets there, but needs more iterations than quantum natural gradient, which converges in a small number of steps with either approximation. The gap grows with the number of qubits. The block-diagonal version is not run at \(n = 11\), because finding the shared measurement basis becomes too expensive on the classical side.</li>
+        <li><b>Deeper circuits</b> (\(n = 9\), \(L = 3\) to \(6\)): the advantage holds as depth grows.</li>
+      </ul>
+      <aside class="callout warn">
+        <p class="lab">Reading the plots</p>
+        <p>The main plots count iterations, and an iteration of quantum natural gradient costs more than one of gradient descent. The authors acknowledge this and point to their appendix, which also compares wall-clock time and the number of circuit evaluations.</p>
+      </aside>
+
+      <h2 id="limits"><span class="n">10</span>Limitations and open questions</h2>
+      <p class="sub2">Pure states, classical overhead, combining with Adam</p>
+      <ul>
+        <li><b>Pure states only.</b> The theory assumes ideal, noise-free states. Real devices produce mixed states (density matrices). The authors name the Bures metric as the most promising replacement, since it reduces to Fubini–Study for pure states and to the Fisher information for classical mixtures.</li>
+        <li><b>Classical overhead.</b> Computing the shared basis for the full block grows expensive as layers get wider, which is why the diagonal approximation matters in practice.</li>
+        <li><b>Combining with Adam.</b> Adam adapts using the history of the loss, while the metric depends only on the circuit, not on the loss. The authors expect the two ideas to complement each other and leave a combined study to future work.</li>
+      </ul>
+
+      <h2 id="try"><span class="n">11</span>Try it yourself</h2>
+      <p class="sub2">Quantum natural gradient in PennyLane</p>
+      <p>PennyLane, the library the authors used, ships quantum natural gradient as an optimiser. Here is the worked example from <a href="#example">Section 6</a>:</p>
+<pre data-lang="Python · PennyLane"><code>import pennylane as qml
+from pennylane import numpy as np
+
+dev = qml.device("default.qubit", wires=1)
+
+@qml.qnode(dev)
+def circuit(params):
+    qml.RX(params[0], wires=0)
+    qml.RY(params[1], wires=0)
+    return qml.expval(qml.PauliZ(0))
+
+params = np.array([0.1, 0.2], requires_grad=True)
+
+# The metric from Section 6: diag(1/4, cos²(0.1)/4)
+print(qml.metric_tensor(circuit, approx="block-diag")(params))
+
+opt = qml.QNGOptimizer(stepsize=0.05, approx="block-diag")
+for step in range(100):
+    params = opt.step(circuit, params)
+print(circuit(params))   # approaches -1</code></pre>
+      <p>A good exercise: run the same loop with <code>qml.GradientDescentOptimizer</code>, start \(\theta_1\) close to \(\pi/2\), and watch how differently the two optimisers move.</p>
+
+      <h2 id="glossary"><span class="n">A</span>Glossary</h2>
+      <p class="sub2">Terms used above</p>
+      <dl class="gloss">
+        <div><dt>Variational circuit</dt><dd>A quantum circuit with adjustable gate angles, trained by a classical optimiser.</dd></div>
+        <div><dt>Expectation value \(\langle H\rangle\)</dt><dd>The average result of measuring \(H\), estimated by repeating the circuit many times.</dd></div>
+        <div><dt>Shots</dt><dd>The number of repetitions used for one estimate; more shots, less noise.</dd></div>
+        <div><dt>Generator</dt><dd>The Hermitian operator \(K\) behind a gate \(e^{-i\theta K}\); for a Pauli rotation it is the Pauli matrix divided by 2.</dd></div>
+        <div><dt>Fisher information</dt><dd>The classical measure of how much a probability distribution changes when its parameters change.</dd></div>
+        <div><dt>Fubini–Study metric</dt><dd>The quantum counterpart, measuring how much a pure state changes, ignoring global phase.</dd></div>
+        <div><dt>Quantum geometric tensor</dt><dd>The complex matrix whose real part is the Fubini–Study metric.</dd></div>
+        <div><dt>Pseudo-inverse</dt><dd>A generalised matrix inverse that still works when the matrix is singular.</dd></div>
+        <div><dt>Parameter-shift rule</dt><dd>A way to get exact gradients of a circuit by running it at shifted angles.</dd></div>
+      </dl>
+
+      <h2 id="reference"><span class="n">B</span>Reference</h2>
+      <p class="sub2">The original paper</p>
+      <p class="ref">J. Stokes, J. Izaac, N. Killoran and G. Carleo, "Quantum Natural Gradient," <i>Quantum</i> 4, 269 (2020). <a href="https://doi.org/10.22331/q-2020-05-25-269">doi:10.22331/q-2020-05-25-269</a> · <a href="https://arxiv.org/abs/1909.02108">arXiv:1909.02108</a></p>
+
+      <nav class="post-nav" aria-label="More posts">
+        <a class="btn g" href="../blog.html">← All posts</a>
+      </nav>
+    </article>
+  </div>
+</main>
+
+<footer class="wrap site">
+  <span>© 2026 Nguyen Manh Son</span>
+  <span><a href="mailto:research.nguyenmson276@gmail.com">research.nguyenmson276@gmail.com</a></span>
+</footer>
+</body>
+</html>

@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Statistics from zero · Nguyen Manh Son</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body,{delimiters:[{left:'\\[',right:'\\]',display:true},{left:'\\(',right:'\\)',display:false}]})"></script>
+<link rel="stylesheet" href="../assets/site.css">
+<script defer src="../assets/post.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../index.html">Son<span>NM</span></a>
+    <nav class="site" aria-label="Main">
+      <a href="../index.html">Home</a><a href="../publications.html">Publications</a><a href="../talks.html">Talks</a><a href="../open-source.html">Projects</a><a href="../blog.html" aria-current="page">Blog</a><a href="../cv.html">CV</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <header class="post-head">
+    <p class="kicker">Statistics for life sciences · Part 1 of 3</p>
+    <h1>Statistics from zero</h1>
+    <p class="subtitle">Data types, centre and spread, the normal curve, probability, and what a sample says about a population</p>
+    <div class="meta"><span>Dec 2026</span><span>16 min read</span><span>Level: no background needed</span><a class="lang" href="stats-1-from-zero-vi.html" hreflang="vi" lang="vi">Đọc bản tiếng Việt</a></div>
+    <nav class="series" aria-label="Series">
+      <p class="lab">Statistics for pharmacy and biology students · 3 sessions</p>
+      <ol><li><span class="cur" aria-current="page"><b>Part 1</b>Statistics from zero</span></li><li><a href="stats-2-experiments-and-tests.html"><b>Part 2</b>Designing experiments and choosing a test</a></li><li><a href="stats-3-anova.html"><b>Part 3</b>ANOVA and its relatives</a></li></ol>
+    </nav>
+  </header>
+
+  <div class="doc">
+    <nav class="toc" aria-label="Contents">
+      <details>
+        <summary>Contents</summary>
+        <ol><li><a href="#why"><span class="n">01</span>Why statistics</a></li><li><a href="#types"><span class="n">02</span>Types of data</a></li><li><a href="#look"><span class="n">03</span>Look first</a></li><li><a href="#centre"><span class="n">04</span>Mean and median</a></li><li><a href="#spread"><span class="n">05</span>Standard deviation</a></li><li><a href="#normal"><span class="n">06</span>Shape of data</a></li><li><a href="#probability"><span class="n">07</span>Probability</a></li><li><a href="#population"><span class="n">08</span>Population and sample</a></li><li><a href="#sample"><span class="n">09</span>Standard error, CI</a></li><li><a href="#r"><span class="n">10</span>Try it in R</a></li><li><a href="#terms"><span class="n">A</span>Key terms</a></li><li><a href="#sources"><span class="n">B</span>Sources</a></li><li><a href="#plan"><span class="n">C</span>Teaching plan</a></li></ol>
+      </details>
+    </nav>
+
+    <article class="post">
+      <div class="card tldr">
+        <p class="lab">The short version</p>
+        <ul>
+          <li>Biology is variable: ten tablets from one batch do not weigh the same, and two patients do not respond the same way to one drug. Statistics is the toolkit for drawing conclusions despite that variation.</li>
+          <li>Before computing anything, decide what kind of data you have and look at it. The data type decides which summaries and tests make sense.</li>
+          <li>Describe data with a centre (mean or median) and a spread (standard deviation or interquartile range). Skewed data and outliers call for the median.</li>
+          <li>Probability questions are easy to flip by mistake. A test that is right 95% of the time can still be wrong for most of the people it flags.</li>
+          <li>A sample estimates a population. The standard error and the confidence interval say how far the estimate can be trusted.</li>
+        </ul>
+      </div>
+
+      <aside class="callout">
+        <p class="lab">In this session you will learn to</p>
+        <p>name the type of any variable, choose between mean and median, compute a standard deviation and a CV by hand, read a box plot and the 68–95–99.7 rule, handle skewed concentrations with logarithms, avoid the most common probability trap in diagnostics, tell a population from a sample and spot selection bias, and explain what a 95% confidence interval does and does not mean.</p>
+      </aside>
+
+      <h2 id="why"><span class="n">01</span>Why biology needs statistics</h2>
+      <p class="sub2">Every measurement varies, so every conclusion carries uncertainty</p>
+      <p>Weigh ten tablets from the same batch and you will get ten slightly different numbers. Measure the blood pressure of one patient twice and the readings will differ. Give the same drug to twenty patients and some improve a lot, some a little, and a few not at all. None of this is a mistake. It is how living systems and real instruments behave.</p>
+      <p>Statistics is the discipline of drawing honest conclusions from data that vary. It answers three kinds of question that come up in every lab and clinic:</p>
+      <ul>
+        <li><b>Description:</b> what do my data look like? (this session)</li>
+        <li><b>Inference:</b> what can a small sample tell me about everyone? (this session and the next)</li>
+        <li><b>Comparison:</b> is the difference between two or more groups real, or could it be chance? (sessions 2 and 3)</li>
+      </ul>
+
+      <h2 id="types"><span class="n">02</span>What kind of data do you have?</h2>
+      <p class="sub2">The data type decides every later step</p>
+      <p>Each thing you record about a patient, a plant or a sample is a <b>variable</b>. Variables come in two families, each with two members.</p>
+      <p class="cap"><b>Table 1.</b> Types of variables, with examples from pharmacy and biology.</p>
+      <div class="tbl"><table>
+        <tr><th>Family</th><th>Type</th><th>What it means</th><th>Examples</th></tr>
+        <tr><td rowspan="2"><b>Categorical</b></td><td>Nominal</td><td>labels with no order</td><td>blood group, plant species, treatment arm</td></tr>
+        <tr><td>Ordinal</td><td>labels with an order, but unequal gaps</td><td>pain score (none, mild, moderate, severe), tumour stage</td></tr>
+        <tr><td rowspan="2"><b>Numerical</b></td><td>Discrete</td><td>counts</td><td>number of colonies on a plate, number of seizures per month</td></tr>
+        <tr><td>Continuous</td><td>measurements on a scale</td><td>tablet weight, blood glucose, HPLC peak area, IC<sub>50</sub></td></tr>
+      </table></div>
+      <p>Why it matters: you can average tablet weights, but you cannot average blood groups. A mean pain score of 2.4 is also suspect, because the gap between "mild" and "moderate" is not necessarily the same as the gap between "moderate" and "severe". In Part 2 you will see that the data type is the first question in choosing a statistical test.</p>
+
+      <h2 id="look"><span class="n">03</span>Look before you calculate</h2>
+      <p class="sub2">A plot shows what a single number hides</p>
+      <p>The fastest way to understand a small dataset is to draw one dot per observation on a number line. Figure 1 shows two datasets of ten values each, which we will use for the rest of this session.</p>
+      <figure>
+        <div class="fig-scroll">
+          <svg class="dg" viewBox="0 0 900 320" role="img" aria-label="Two dot plots. Ten tablet weights spread evenly around 499.5 mg, where mean and median coincide. Ten hospital stays cluster between 2 and 7 days with one stay of 21 days, which pulls the mean to 6 days while the median stays at 4.5.">
+<text class="tt" x="70" y="30">A. Ten tablet weights: symmetric</text>
+<line class="e" x1="70" y1="110" x2="860" y2="110"/>
+<line class="e" x1="70" y1="110" x2="70" y2="115"/><text class="sub" x="70" y="130" text-anchor="middle">494</text>
+<line class="e" x1="141.8" y1="110" x2="141.8" y2="115"/><text class="sub" x="141.8" y="130" text-anchor="middle">495</text>
+<line class="e" x1="213.6" y1="110" x2="213.6" y2="115"/><text class="sub" x="213.6" y="130" text-anchor="middle">496</text>
+<line class="e" x1="285.5" y1="110" x2="285.5" y2="115"/><text class="sub" x="285.5" y="130" text-anchor="middle">497</text>
+<line class="e" x1="357.3" y1="110" x2="357.3" y2="115"/><text class="sub" x="357.3" y="130" text-anchor="middle">498</text>
+<line class="e" x1="429.1" y1="110" x2="429.1" y2="115"/><text class="sub" x="429.1" y="130" text-anchor="middle">499</text>
+<line class="e" x1="500.9" y1="110" x2="500.9" y2="115"/><text class="sub" x="500.9" y="130" text-anchor="middle">500</text>
+<line class="e" x1="572.7" y1="110" x2="572.7" y2="115"/><text class="sub" x="572.7" y="130" text-anchor="middle">501</text>
+<line class="e" x1="644.5" y1="110" x2="644.5" y2="115"/><text class="sub" x="644.5" y="130" text-anchor="middle">502</text>
+<line class="e" x1="716.4" y1="110" x2="716.4" y2="115"/><text class="sub" x="716.4" y="130" text-anchor="middle">503</text>
+<line class="e" x1="788.2" y1="110" x2="788.2" y2="115"/><text class="sub" x="788.2" y="130" text-anchor="middle">504</text>
+<line class="e" x1="860" y1="110" x2="860" y2="115"/><text class="sub" x="860" y="130" text-anchor="middle">505</text>
+<circle class="dot" cx="357.3" cy="100" r="6"/>
+<circle class="dot" cx="644.5" cy="100" r="6"/>
+<circle class="dot" cx="141.8" cy="100" r="6"/>
+<circle class="dot" cx="572.7" cy="100" r="6"/>
+<circle class="dot" cx="429.1" cy="100" r="6"/>
+<circle class="dot" cx="716.4" cy="100" r="6"/>
+<circle class="dot" cx="285.5" cy="100" r="6"/>
+<circle class="dot" cx="500.9" cy="100" r="6"/>
+<circle class="dot" cx="788.2" cy="100" r="6"/>
+<circle class="dot" cx="213.6" cy="100" r="6"/>
+<text class="sub" x="860" y="148" text-anchor="end">mg</text>
+<line class="mk" x1="465" y1="62" x2="465" y2="110"/><text class="lbl" x="465" y="54" text-anchor="middle">mean = median = 499.5</text>
+<text class="tt" x="70" y="190">B. Ten hospital stays: skewed by one long stay</text>
+<line class="e" x1="70" y1="270" x2="860" y2="270"/>
+<line class="e" x1="70" y1="270" x2="70" y2="275"/><text class="sub" x="70" y="290" text-anchor="middle">0</text>
+<line class="e" x1="141.8" y1="270" x2="141.8" y2="275"/><text class="sub" x="141.8" y="290" text-anchor="middle">2</text>
+<line class="e" x1="213.6" y1="270" x2="213.6" y2="275"/><text class="sub" x="213.6" y="290" text-anchor="middle">4</text>
+<line class="e" x1="285.5" y1="270" x2="285.5" y2="275"/><text class="sub" x="285.5" y="290" text-anchor="middle">6</text>
+<line class="e" x1="357.3" y1="270" x2="357.3" y2="275"/><text class="sub" x="357.3" y="290" text-anchor="middle">8</text>
+<line class="e" x1="429.1" y1="270" x2="429.1" y2="275"/><text class="sub" x="429.1" y="290" text-anchor="middle">10</text>
+<line class="e" x1="500.9" y1="270" x2="500.9" y2="275"/><text class="sub" x="500.9" y="290" text-anchor="middle">12</text>
+<line class="e" x1="572.7" y1="270" x2="572.7" y2="275"/><text class="sub" x="572.7" y="290" text-anchor="middle">14</text>
+<line class="e" x1="644.5" y1="270" x2="644.5" y2="275"/><text class="sub" x="644.5" y="290" text-anchor="middle">16</text>
+<line class="e" x1="716.4" y1="270" x2="716.4" y2="275"/><text class="sub" x="716.4" y="290" text-anchor="middle">18</text>
+<line class="e" x1="788.2" y1="270" x2="788.2" y2="275"/><text class="sub" x="788.2" y="290" text-anchor="middle">20</text>
+<line class="e" x1="860" y1="270" x2="860" y2="275"/><text class="sub" x="860" y="290" text-anchor="middle">22</text>
+<circle class="dot" cx="141.8" cy="260" r="6"/>
+<circle class="dot" cx="177.7" cy="260" r="6"/>
+<circle class="dot" cx="177.7" cy="246" r="6"/>
+<circle class="dot" cx="213.6" cy="260" r="6"/>
+<circle class="dot" cx="213.6" cy="246" r="6"/>
+<circle class="dot" cx="249.5" cy="260" r="6"/>
+<circle class="dot" cx="249.5" cy="246" r="6"/>
+<circle class="dot" cx="285.5" cy="260" r="6"/>
+<circle class="dot" cx="321.4" cy="260" r="6"/>
+<circle class="dot" cx="824.1" cy="260" r="6"/>
+<text class="sub" x="860" y="308" text-anchor="end">days</text>
+<line class="mk d" x1="231.6" y1="220" x2="231.6" y2="270"/><text class="sub" x="225.6" y="212" text-anchor="end">median 4.5</text>
+<line class="mk" x1="285.5" y1="220" x2="285.5" y2="270"/><text class="lbl" x="291.5" y="212">mean 6</text>
+          </svg>
+        </div>
+        <figcaption><b>Figure 1.</b> One dot per observation. In A the values are balanced around the middle, so mean and median agree. In B a single 21-day stay drags the mean (solid line) away from the bulk of the data, while the median (dashed line) stays with the typical patient.</figcaption>
+      </figure>
+      <p>Histograms and box plots do the same job for larger datasets. Whatever plot you use, look for three things: where the middle is, how wide the spread is, and whether there are lopsided tails or values far from the rest (<b>outliers</b>).</p>
+
+      <h2 id="centre"><span class="n">04</span>The centre: mean and median</h2>
+      <p class="sub2">Two ways to say "typical", and when each one fails</p>
+      <p>The <b>mean</b> is the sum divided by the count. For \(n\) values \(x_1, \dots, x_n\):</p>
+      \[ \bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i . \tag{1} \]
+      <p>The <b>median</b> is the middle value after sorting. With an even count, it is the average of the two middle values.</p>
+      <p>For the tablet weights, both equal 499.5 mg. For the hospital stays, the mean is \(60/10 = 6\) days, but the sorted values are 2, 3, 3, 4, <b>4, 5</b>, 5, 6, 7, 21, so the median is \((4+5)/2 = 4.5\) days. Nine of the ten patients stayed 7 days or less, yet the mean suggests 6. The median is <b>robust</b>: changing 21 to 210 would move the mean to 24.9 days and leave the median at 4.5.</p>
+      <aside class="callout">
+        <p class="lab">Rule of thumb</p>
+        <p>Use the mean for roughly symmetric data without extreme values. Use the median for skewed data such as hospital stays, incomes, survival times, or concentrations that cannot go below zero.</p>
+      </aside>
+
+      <h2 id="spread"><span class="n">05</span>The spread: standard deviation and quartiles</h2>
+      <p class="sub2">How far a typical value sits from the centre</p>
+      <p>Two batches can have the same mean weight while one is consistent and the other erratic. The <b>variance</b> measures spread as the average squared distance from the mean, and the <b>standard deviation</b> (SD) is its square root, which brings the units back to milligrams:</p>
+      \[ s^2 = \frac{1}{n-1}\sum_{i=1}^{n} (x_i - \bar{x})^2, \qquad s = \sqrt{s^2}. \tag{2} \]
+      <p>Dividing by \(n-1\) instead of \(n\) corrects a small bias that appears because the deviations are measured from the sample's own mean. Here is the full calculation for the tablets (mean 499.5 mg):</p>
+      <p class="cap"><b>Table 2.</b> Standard deviation of the ten tablet weights, by hand.</p>
+      <div class="tbl"><table>
+        <tr><td><b>Weight \(x_i\) (mg)</b></td><td class="num">498</td><td class="num">502</td><td class="num">495</td><td class="num">501</td><td class="num">499</td><td class="num">503</td><td class="num">497</td><td class="num">500</td><td class="num">504</td><td class="num">496</td></tr>
+        <tr><td><b>\(x_i - \bar{x}\)</b></td><td class="num">−1.5</td><td class="num">2.5</td><td class="num">−4.5</td><td class="num">1.5</td><td class="num">−0.5</td><td class="num">3.5</td><td class="num">−2.5</td><td class="num">0.5</td><td class="num">4.5</td><td class="num">−3.5</td></tr>
+        <tr><td><b>\((x_i - \bar{x})^2\)</b></td><td class="num">2.25</td><td class="num">6.25</td><td class="num">20.25</td><td class="num">2.25</td><td class="num">0.25</td><td class="num">12.25</td><td class="num">6.25</td><td class="num">0.25</td><td class="num">20.25</td><td class="num">12.25</td></tr>
+      </table></div>
+      <p>The squares add up to 82.5, so \(s^2 = 82.5/9 = 9.17\) mg² and \(s = 3.03\) mg. A typical tablet sits about 3 mg from the batch mean.</p>
+      <p>The SD inherits the mean's weakness: one extreme value inflates it. The hospital stays have an SD of 5.5 days, larger than most of the stays themselves. For skewed data, use <b>quartiles</b> instead. The first quartile (Q1) has a quarter of the data below it, the third (Q3) three quarters. The <b>interquartile range</b> IQR = Q3 − Q1 covers the middle half of the data. For the stays, Q1 ≈ 3.25 and Q3 ≈ 5.75 days, so the IQR is 2.5 days. A box plot draws exactly these numbers.</p>
+      <p>Do not be surprised if a calculator, Excel and R give slightly different quartiles for the same small dataset. There are several accepted rules for where exactly a quartile falls between two data points. The differences shrink as \(n\) grows and never change the story the numbers tell.</p>
+      <aside class="callout">
+        <p class="lab">How to report it</p>
+        <p>Symmetric data: mean ± SD, for example 499.5 ± 3.0 mg. Skewed data: median (IQR), for example 4.5 (3.25–5.75) days. Always give \(n\).</p>
+      </aside>
+      <h3>Relative spread: the coefficient of variation</h3>
+      <p>An SD of 3 mg is tiny for a 500 mg tablet but huge for a 5 mg one. To compare spread across different scales, divide the SD by the mean. This is the <b>coefficient of variation</b> (CV); in analytical chemistry and in pharmacopoeias it is called the <b>relative standard deviation</b> (RSD):</p>
+      \[ \mathrm{CV} = \frac{s}{\bar{x}} \times 100\% . \tag{3} \]
+      <p>For the tablets, \(\mathrm{CV} = 3.03/499.5 = 0.61\%\). In an HPLC lab, six replicate injections of one standard might give peak areas of 1520, 1534, 1511, 1528, 1517 and 1525: mean 1522.5, SD 8.2, so RSD = 0.54%. Method validation and system suitability tests set limits on exactly this number; a common limit for replicate injections is an RSD of 2%.</p>
+      <p>The CV only makes sense for measurements on a scale with a true zero, such as mass, concentration or peak area. For temperature in °C, or for changes that can be negative, it is meaningless.</p>
+
+      <h2 id="normal"><span class="n">06</span>The shape of data: normal and skewed</h2>
+      <p class="sub2">The bell curve, the 68–95–99.7 rule, and what to do with long tails</p>
+      <p>Many biological measurements that result from many small, independent influences, such as tablet weights or adult height, follow a bell-shaped curve called the <b>normal distribution</b>. It is fully described by its mean \(\mu\) and its standard deviation \(\sigma\), and it obeys a simple rule:</p>
+      <ul>
+        <li>about <b>68%</b> of values fall within 1 SD of the mean,</li>
+        <li>about <b>95%</b> within 2 SD (more precisely 1.96 SD),</li>
+        <li>about <b>99.7%</b> within 3 SD.</li>
+      </ul>
+      <p>If the tablet weights are roughly normal with mean 499.5 mg and SD 3.03 mg, about 95% of tablets should weigh between \(499.5 - 2(3.03) = 493.4\) and \(499.5 + 2(3.03) = 505.6\) mg. A tablet at 510 mg would sit more than 3 SD away, which is rare enough to investigate.</p>
+      <aside class="callout warn">
+        <p class="lab">Caveat</p>
+        <p>Not everything is normal. Hospital stays, bacterial counts and drug concentrations are usually right-skewed, like panel B of Figure 1. Applying the 68–95–99.7 rule to them gives nonsense, such as a "typical range" that includes negative days.</p>
+      </aside>
+      <h3>Skewed data and logarithms</h3>
+      <p>Drug concentrations are the classic skewed measurement in pharmacy. Suppose the peak plasma concentration (C<sub>max</sub>) after one dose is measured in eight volunteers: 2.1, 3.4, 2.8, 5.9, 1.7, 4.2, 12.5 and 3.1 µg/mL. The mean is 4.46 µg/mL, the median 3.25 µg/mL, and one volunteer at 12.5 drags the mean upward. Figure 2 shows these values as <b>box plots</b>.</p>
+      <figure>
+        <div class="fig-scroll">
+          <svg class="dg" viewBox="0 0 900 340" role="img" aria-label="Two box plots of the same eight Cmax values. On the original scale the box is between 2.45 and 5.05 micrograms per millilitre, the median is 3.25, and 12.5 stands far out as a possible outlier. On a log scale the box is centred and the 12.5 value falls within the whiskers.">
+<text class="tt" x="70" y="38">A. Cmax on the original scale: one long right tail</text>
+<line class="e" x1="70" y1="130" x2="860" y2="130"/>
+<line class="e" x1="70" y1="130" x2="70" y2="135"/><text class="sub" x="70" y="150" text-anchor="middle">0</text>
+<line class="e" x1="182.9" y1="130" x2="182.9" y2="135"/><text class="sub" x="182.9" y="150" text-anchor="middle">2</text>
+<line class="e" x1="295.7" y1="130" x2="295.7" y2="135"/><text class="sub" x="295.7" y="150" text-anchor="middle">4</text>
+<line class="e" x1="408.6" y1="130" x2="408.6" y2="135"/><text class="sub" x="408.6" y="150" text-anchor="middle">6</text>
+<line class="e" x1="521.4" y1="130" x2="521.4" y2="135"/><text class="sub" x="521.4" y="150" text-anchor="middle">8</text>
+<line class="e" x1="634.3" y1="130" x2="634.3" y2="135"/><text class="sub" x="634.3" y="150" text-anchor="middle">10</text>
+<line class="e" x1="747.1" y1="130" x2="747.1" y2="135"/><text class="sub" x="747.1" y="150" text-anchor="middle">12</text>
+<line class="e" x1="860" y1="130" x2="860" y2="135"/><text class="sub" x="860" y="150" text-anchor="middle">14</text>
+<text class="sub" x="860" y="168" text-anchor="end">µg/mL</text>
+<circle class="dot" cx="188.5" cy="60" r="5"/>
+<circle class="dot" cx="261.9" cy="60" r="5"/>
+<circle class="dot" cx="228" cy="60" r="5"/>
+<circle class="dot" cx="402.9" cy="60" r="5"/>
+<circle class="dot" cx="165.9" cy="60" r="5"/>
+<circle class="dot" cx="307" cy="60" r="5"/>
+<circle class="dot" cx="775.4" cy="60" r="5"/>
+<circle class="dot" cx="244.9" cy="60" r="5"/>
+<line class="e" x1="165.9" y1="97.0" x2="208.2" y2="97.0"/><line class="e" x1="355" y1="97.0" x2="402.9" y2="97.0"/>
+<line class="e" x1="165.9" y1="90" x2="165.9" y2="104"/>
+<line class="e" x1="402.9" y1="90" x2="402.9" y2="104"/>
+<rect class="bd" x="208.2" y="84" width="146.7" height="26" rx="3"/>
+<line class="mk" x1="253.4" y1="84" x2="253.4" y2="110"/>
+<circle class="dot o" cx="775.4" cy="97.0" r="6"/>
+<text class="sub" x="775.4" y="78" text-anchor="middle">outlier?</text>
+<text class="tt" x="70" y="198">B. The same values on a log scale: roughly symmetric</text>
+<line class="e" x1="70" y1="290" x2="860" y2="290"/>
+<line class="e" x1="70" y1="290" x2="70" y2="295"/><text class="sub" x="70" y="310" text-anchor="middle">1</text>
+<line class="e" x1="268.2" y1="290" x2="268.2" y2="295"/><text class="sub" x="268.2" y="310" text-anchor="middle">2</text>
+<line class="e" x1="384.1" y1="290" x2="384.1" y2="295"/><text class="sub" x="384.1" y="310" text-anchor="middle">3</text>
+<line class="e" x1="530.2" y1="290" x2="530.2" y2="295"/><text class="sub" x="530.2" y="310" text-anchor="middle">5</text>
+<line class="e" x1="728.3" y1="290" x2="728.3" y2="295"/><text class="sub" x="728.3" y="310" text-anchor="middle">10</text>
+<line class="e" x1="844.3" y1="290" x2="844.3" y2="295"/><text class="sub" x="844.3" y="310" text-anchor="middle">15</text>
+<text class="sub" x="860" y="328" text-anchor="end">µg/mL, log scale</text>
+<circle class="dot" cx="282.1" cy="220" r="5"/>
+<circle class="dot" cx="419.9" cy="220" r="5"/>
+<circle class="dot" cx="364.4" cy="220" r="5"/>
+<circle class="dot" cx="577.5" cy="220" r="5"/>
+<circle class="dot" cx="221.7" cy="220" r="5"/>
+<circle class="dot" cx="480.3" cy="220" r="5"/>
+<circle class="dot" cx="792.1" cy="220" r="5"/>
+<circle class="dot" cx="393.5" cy="220" r="5"/>
+<line class="e" x1="221.7" y1="257.0" x2="323.3" y2="257.0"/><line class="e" x1="528.9" y1="257.0" x2="792.1" y2="257.0"/>
+<line class="e" x1="221.7" y1="250" x2="221.7" y2="264"/>
+<line class="e" x1="792.1" y1="250" x2="792.1" y2="264"/>
+<rect class="bd" x="323.3" y="244" width="205.6" height="26" rx="3"/>
+<line class="mk" x1="406.7" y1="244" x2="406.7" y2="270"/>
+          </svg>
+        </div>
+        <figcaption><b>Figure 2.</b> A box plot draws the median (dark line), a box around the middle half of the data, and whiskers out to the most extreme values within 1.5 box-lengths of the box. Points beyond the whiskers are flagged as possible outliers. On the log scale (B) the long tail disappears and 12.5 µg/mL is no longer unusual.</figcaption>
+      </figure>
+      <p>Concentrations vary by <i>multiplication</i>: one volunteer clears the drug twice as fast as another, not 2 µg/mL faster. Taking logarithms turns ratios into differences, which usually makes such data close to symmetric, as panel B shows. Averaging on the log scale and transforming back gives the <b>geometric mean</b>:</p>
+      \[ \bar{x}_{\text{geo}} = 10^{\frac{1}{n}\sum \log_{10} x_i} = 10^{0.564} = 3.67 \ \mu\text{g/mL}, \tag{4} \]
+      <p>which sits close to the median and describes a typical volunteer better than the ordinary mean. This is not a classroom trick. Bioequivalence studies, which decide whether a generic drug can replace the original, analyse AUC and C<sub>max</sub> on the log scale: the 90% confidence interval for the ratio of geometric means must lie between 80% and 125%.</p>
+      <aside class="callout">
+        <p class="lab">Outlier or real?</p>
+        <p>A point outside the whiskers is a question, not a verdict. Check for a transcription, dilution or sampling error. If there is none, keep the value: a volunteer who absorbs the drug unusually well is exactly what a pharmacokinetic study should notice.</p>
+      </aside>
+
+      <h2 id="probability"><span class="n">07</span>Probability and the diagnostic test trap</h2>
+      <p class="sub2">The chance of A given B is not the chance of B given A</p>
+      <p>A <b>probability</b> is a number between 0 and 1 that measures how likely an event is. A <b>conditional probability</b> \(P(A \mid B)\) is the probability of A once we know that B happened. The single most common error in medicine and in court is to swap the two.</p>
+      <p>Three rules cover most everyday calculations:</p>
+      <ul>
+        <li><b>Complement:</b> \(P(\text{not } A) = 1 - P(A)\). If 98% of tablets pass a check, 2% fail it.</li>
+        <li><b>And, for independent events:</b> \(P(A \text{ and } B) = P(A) \times P(B)\). If two inspectors work independently and each misses 10% of defective tablets, both miss the same tablet \(0.1 \times 0.1 = 1\%\) of the time.</li>
+        <li><b>Or:</b> \(P(A \text{ or } B) = P(A) + P(B) - P(A \text{ and } B)\); subtract the overlap so it is not counted twice.</li>
+      </ul>
+      <p>The rules combine. Three independent tests, each with a 5% chance of a false alarm, give at least one false alarm with probability \(1 - 0.95^3 = 14\%\), a calculation that returns in Part 2. Independence is a real assumption: two inspectors who look at the same tablet under the same poor light are not independent, and the 1% would be optimistic.</p>
+      <p>Take a screening test for a disease that affects 1% of the population. The test is good: it detects 95% of people who have the disease (<b>sensitivity</b>) and correctly clears 90% of people who do not (<b>specificity</b>). A patient tests positive. How likely is it that they are sick?</p>
+      <p>Most people answer "95%". The easiest way to get the real answer is to imagine 10,000 people and count, as in Figure 3.</p>
+      <figure>
+        <div class="fig-scroll">
+          <div class="key" aria-label="Colour legend">
+            <span><i class="sw d"></i>Has the disease</span>
+            <span><i class="sw a"></i>True positive</span>
+            <span><i class="sw s"></i>False positive</span>
+            <span><i class="sw n"></i>Other outcomes</span>
+          </div>
+          <svg class="dg" viewBox="0 0 900 270" role="img" aria-label="A tree of 10,000 people: 100 have the disease, of whom 95 test positive and 5 negative; 9,900 do not, of whom 990 test positive and 8,910 negative. Positives total 1,085, and only 95 of them are sick.">
+            <defs>
+              <marker id="s1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+            </defs>
+            <rect class="box" x="360" y="16" width="180" height="48" rx="6"/>
+            <text class="tt" x="450" y="37" text-anchor="middle">10,000 people</text>
+            <text class="sub" x="450" y="55" text-anchor="middle">prevalence 1%</text>
+            <line class="e" x1="450" y1="64" x2="450" y2="86"/>
+            <line class="e" x1="225" y1="86" x2="675" y2="86"/>
+            <line class="e" x1="225" y1="86" x2="225" y2="108" marker-end="url(#s1a)"/>
+            <line class="e" x1="675" y1="86" x2="675" y2="108" marker-end="url(#s1a)"/>
+            <rect class="bd" x="125" y="110" width="200" height="48" rx="6"/>
+            <text class="tt" x="225" y="131" text-anchor="middle">100 have the disease</text>
+            <text class="sub" x="225" y="149" text-anchor="middle">1% of 10,000</text>
+            <rect class="box" x="575" y="110" width="200" height="48" rx="6"/>
+            <text class="tt" x="675" y="131" text-anchor="middle">9,900 do not</text>
+            <text class="sub" x="675" y="149" text-anchor="middle">99% of 10,000</text>
+            <line class="e" x1="225" y1="158" x2="225" y2="180"/>
+            <line class="e" x1="125" y1="180" x2="325" y2="180"/>
+            <line class="e" x1="125" y1="180" x2="125" y2="202" marker-end="url(#s1a)"/>
+            <line class="e" x1="325" y1="180" x2="325" y2="202" marker-end="url(#s1a)"/>
+            <line class="e" x1="675" y1="158" x2="675" y2="180"/>
+            <line class="e" x1="575" y1="180" x2="775" y2="180"/>
+            <line class="e" x1="575" y1="180" x2="575" y2="202" marker-end="url(#s1a)"/>
+            <line class="e" x1="775" y1="180" x2="775" y2="202" marker-end="url(#s1a)"/>
+            <rect class="ba" x="40" y="204" width="170" height="52" rx="6"/>
+            <text class="tt on" x="125" y="226" text-anchor="middle">95 test positive</text>
+            <text class="on" x="125" y="244" text-anchor="middle">sensitivity 95%</text>
+            <rect class="box" x="240" y="204" width="170" height="52" rx="6"/>
+            <text class="tt" x="325" y="226" text-anchor="middle">5 test negative</text>
+            <text class="sub" x="325" y="244" text-anchor="middle">missed cases</text>
+            <rect class="bs" x="490" y="204" width="170" height="52" rx="6"/>
+            <text class="tt" x="575" y="226" text-anchor="middle">990 test positive</text>
+            <text class="sub" x="575" y="244" text-anchor="middle">false alarms, 10%</text>
+            <rect class="box" x="690" y="204" width="170" height="52" rx="6"/>
+            <text class="tt" x="775" y="226" text-anchor="middle">8,910 test negative</text>
+            <text class="sub" x="775" y="244" text-anchor="middle">specificity 90%</text>
+          </svg>
+        </div>
+        <figcaption><b>Figure 3.</b> Counting instead of multiplying. 1,085 people test positive, but only the 95 in solid violet are sick. The 990 false alarms outnumber them ten to one because healthy people are so much more common.</figcaption>
+      </figure>
+      <p>So the probability of disease given a positive test, the <b>positive predictive value</b>, is</p>
+      \[ P(\text{sick} \mid \text{positive}) = \frac{95}{95 + 990} = \frac{95}{1085} \approx 0.088 , \tag{5} \]
+      <p>about 9%, not 95%. The 95% was \(P(\text{positive} \mid \text{sick})\), a different question. Ignoring how rare the disease is in the first place is called the <b>base-rate fallacy</b>. This is why a positive screening result is usually followed by a second, more specific test, and why a test can perform very differently in a general population and in a specialist clinic where the disease is common.</p>
+
+      <h2 id="population"><span class="n">08</span>Population and sample</h2>
+      <p class="sub2">What we want to know, and the part of it we can actually measure</p>
+      <p>Almost every study in pharmacy and biology wants to say something about a large group, but can only measure a small part of it.</p>
+      <ul>
+        <li>The <b>population</b> is the whole group the question is about: every tablet in the batch, every adult with hypertension who might take the drug, every <i>Panax vietnamensis</i> plant in its natural range.</li>
+        <li>The <b>sample</b> is the part you actually measure: the 10 tablets you weighed, the 16 patients you enrolled, the 30 roots you collected.</li>
+      </ul>
+      <p>We sample because measuring everything is impossible, too expensive, or destructive. A dissolution test destroys the tablet, so testing the whole batch would leave nothing to sell. Sometimes the population does not even exist yet: a clinical trial is about all <i>future</i> patients who will take the drug.</p>
+      <p class="cap"><b>Table 3.</b> Populations and samples in everyday lab and clinical work.</p>
+      <div class="tbl"><table>
+        <tr><th>Question</th><th>Population</th><th>Sample</th></tr>
+        <tr><td>Is this batch on target?</td><td>all 100,000 tablets in the batch</td><td>10 tablets taken across the production run</td></tr>
+        <tr><td>Does the drug lower blood pressure?</td><td>all adults with hypertension who could be prescribed it</td><td>16 patients enrolled in the trial</td></tr>
+        <tr><td>How much ginsenoside does wild ginseng contain?</td><td>all <i>P. vietnamensis</i> plants in their natural range</td><td>30 roots from three collection sites</td></tr>
+        <tr><td>What is the true concentration of this extract?</td><td>all possible measurements of it on this HPLC</td><td>3 replicate injections</td></tr>
+      </table></div>
+
+      <h3>Parameters and statistics</h3>
+      <p>A number that describes the population is a <b>parameter</b>. It is fixed but unknown. The matching number computed from the sample is a <b>statistic</b>. It is known, but it changes from sample to sample. Statisticians keep them apart with notation: Greek letters for parameters, Latin letters for statistics.</p>
+      <p class="cap"><b>Table 4.</b> Population parameters and the sample statistics that estimate them.</p>
+      <div class="tbl"><table>
+        <tr><th>Quantity</th><th>Population (parameter)</th><th>Sample (statistic)</th></tr>
+        <tr><td>Size</td><td class="num">\(N\)</td><td class="num">\(n\)</td></tr>
+        <tr><td>Mean</td><td class="num">\(\mu\)</td><td class="num">\(\bar{x}\)</td></tr>
+        <tr><td>Standard deviation</td><td class="num">\(\sigma\)</td><td class="num">\(s\)</td></tr>
+        <tr><td>Proportion (e.g. cured)</td><td class="num">\(\pi\)</td><td class="num">\(\hat{p}\)</td></tr>
+      </table></div>
+      <p>The whole of statistical inference is about the arrow from right to left in Table 4: using \(\bar{x}\) to say something about \(\mu\), and saying honestly how wrong it might be.</p>
+
+      <h3>Sampling variability</h3>
+      <p>In real life you never see the population, but in a computer simulation you can. Figure 4 builds a batch of 100,000 tablets with a true mean of 500.0 mg and SD of 3.0 mg, then draws four random samples of 10 tablets from it.</p>
+      <figure>
+        <div class="fig-scroll">
+          <div class="key" aria-label="Colour legend">
+            <span><i class="sw d"></i>Population (unknown in practice)</span>
+            <span><i class="sw n"></i>Samples we could draw</span>
+            <span><i class="sw a"></i>What the samples reveal</span>
+          </div>
+          <svg class="dg" viewBox="0 0 900 280" role="img" aria-label="A batch of 100,000 tablets with mean 500.0 mg and SD 3.0 mg. Four random samples of 10 tablets give means of 500.42, 498.91, 501.95 and 500.88 mg. Over 1,000 such samples the means have an SD of 0.93 mg, close to sigma over root n, 0.95 mg.">
+            <defs>
+              <marker id="s1p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+            </defs>
+            <rect class="bd" x="16" y="100" width="240" height="80" rx="6"/>
+            <text class="tt" x="136" y="125" text-anchor="middle">Population: the batch</text>
+            <text class="sub" x="136" y="145" text-anchor="middle">100,000 tablets</text>
+            <text class="sub" x="136" y="165" text-anchor="middle">μ = 500.0 mg, σ = 3.0 mg</text>
+            <line class="e" x1="256" y1="140" x2="300" y2="140"/>
+            <line class="e" x1="300" y1="40" x2="300" y2="240"/>
+            <line class="e" x1="300" y1="40" x2="338" y2="40" marker-end="url(#s1p)"/>
+            <line class="e" x1="300" y1="106" x2="338" y2="106" marker-end="url(#s1p)"/>
+            <line class="e" x1="300" y1="174" x2="338" y2="174" marker-end="url(#s1p)"/>
+            <line class="e" x1="300" y1="240" x2="338" y2="240" marker-end="url(#s1p)"/>
+            <rect class="box" x="340" y="16" width="250" height="48" rx="6"/>
+            <text class="tt" x="465" y="36" text-anchor="middle">Sample 1 · n = 10</text>
+            <text class="sub" x="465" y="54" text-anchor="middle">x̄ = 500.42 mg, s = 3.66 mg</text>
+            <rect class="box" x="340" y="82" width="250" height="48" rx="6"/>
+            <text class="tt" x="465" y="102" text-anchor="middle">Sample 2 · n = 10</text>
+            <text class="sub" x="465" y="120" text-anchor="middle">x̄ = 498.91 mg, s = 2.27 mg</text>
+            <rect class="box" x="340" y="150" width="250" height="48" rx="6"/>
+            <text class="tt" x="465" y="170" text-anchor="middle">Sample 3 · n = 10</text>
+            <text class="sub" x="465" y="188" text-anchor="middle">x̄ = 501.95 mg, s = 2.85 mg</text>
+            <rect class="box" x="340" y="216" width="250" height="48" rx="6"/>
+            <text class="tt" x="465" y="236" text-anchor="middle">Sample 4 · n = 10</text>
+            <text class="sub" x="465" y="254" text-anchor="middle">x̄ = 500.88 mg, s = 2.46 mg</text>
+            <line class="e" x1="590" y1="40" x2="612" y2="40"/>
+            <line class="e" x1="590" y1="106" x2="612" y2="106"/>
+            <line class="e" x1="590" y1="174" x2="612" y2="174"/>
+            <line class="e" x1="590" y1="240" x2="612" y2="240"/>
+            <line class="e" x1="612" y1="40" x2="612" y2="240"/>
+            <line class="e" x1="612" y1="140" x2="638" y2="140" marker-end="url(#s1p)"/>
+            <rect class="ba" x="640" y="100" width="244" height="80" rx="6"/>
+            <text class="tt on" x="762" y="125" text-anchor="middle">Sample means vary</text>
+            <text class="on" x="762" y="145" text-anchor="middle">1,000 samples: SD of x̄ = 0.93 mg</text>
+            <text class="on" x="762" y="165" text-anchor="middle">close to σ/√n = 0.95 mg</text>
+          </svg>
+        </div>
+        <figcaption><b>Figure 4.</b> Four honest, random samples from the same batch give four different means, from 498.9 to 502.0 mg. None of them is wrong; this spread is sampling variability. Repeating the draw 1,000 times shows how large it typically is, and that is what the standard error in the next section estimates from a single sample.</figcaption>
+      </figure>
+      <p>Two lessons follow. First, a single sample mean is never exactly \(\mu\), so every estimate needs a margin of error. Second, the margin shrinks with sample size: in the same simulation, samples of 40 tablets instead of 10 give means with an SD of 0.47 mg, about half. Four times the sample, half the uncertainty.</p>
+
+      <h3>How to draw a sample</h3>
+      <p>Everything in the rest of this series assumes the sample <b>represents</b> the population. That depends on how it was chosen, not on how large it is.</p>
+      <ul>
+        <li><b>Simple random sampling:</b> every member of the population has the same chance of being picked, for example tablets chosen by random numbers across the whole run.</li>
+        <li><b>Stratified sampling:</b> split the population into groups that may differ (beginning, middle and end of the run; three provinces) and sample randomly within each. This guarantees every group is covered.</li>
+        <li><b>Convenience sampling:</b> taking whatever is easiest, such as the first tablets off the press or patients at one specialist hospital. It is common and risky.</li>
+      </ul>
+      <aside class="callout warn">
+        <p class="lab">Selection bias</p>
+        <p>If the way you sample is related to the thing you measure, the sample mean is biased, and a larger sample only makes you more confident in the wrong answer. Tablets taken only at the start of a run miss drift as the punches wear. Patients recruited at a referral hospital are sicker than patients in the community, which is the base-rate problem of Section 7 again. Ginseng roots bought at a market may be older or larger than wild plants. Always ask: who or what had a chance of ending up in my sample?</p>
+      </aside>
+
+      <h2 id="sample"><span class="n">09</span>From a sample to the population</h2>
+      <p class="sub2">Standard error and the 95% confidence interval</p>
+      <p>Back to our real data: 10 tablets with \(\bar{x} = 499.5\) mg and \(s = 3.03\) mg. We cannot draw 1,000 samples as in Figure 4, but we do not need to. The <b>standard error</b> (SE) estimates the spread of sample means from a single sample:</p>
+      \[ \mathrm{SE} = \frac{s}{\sqrt{n}} = \frac{3.03}{\sqrt{10}} = 0.96 \text{ mg}. \tag{6} \]
+      <p>Notice the \(\sqrt{n}\): to halve the standard error you need four times as many tablets. The SD describes the tablets; the SE describes the precision of the mean. Mixing them up is a frequent error in published papers.</p>
+      <p>A <b>95% confidence interval</b> (CI) turns the estimate and its SE into a range. For a small sample it uses a multiplier from the \(t\) distribution (2.26 for \(n = 10\)) instead of 1.96:</p>
+      <div class="eq main">
+        <p class="lab">95% confidence interval for a mean</p>
+        \[ \bar{x} \pm t_{0.975,\,n-1} \cdot \mathrm{SE} = 499.5 \pm 2.26 \times 0.96 = [497.3,\ 501.7] \text{ mg}. \tag{7} \]
+      </div>
+      <aside class="callout">
+        <p class="lab">What the interval means</p>
+        <p>If we repeated the whole procedure (sample 10 tablets, compute the interval) many times, about 95% of the intervals would contain the true batch mean. It does <i>not</i> mean that 95% of tablets weigh between 497.3 and 501.7 mg; that range would be much wider (about 493 to 506 mg, from Section 6).</p>
+      </aside>
+      <p>The interval contains the label claim of 500 mg, so these data are consistent with a batch that is on target. In Part 2 this same idea becomes a formal hypothesis test.</p>
+
+      <h2 id="r"><span class="n">10</span>Try it in R</h2>
+      <p class="sub2">Every number in this session in a few lines</p>
+      <p>R is free and is the standard tool in biostatistics. Paste this into R or RStudio; the comments show the output.</p>
+<pre data-lang="R"><code>w <- c(498, 502, 495, 501, 499, 503, 497, 500, 504, 496)   # tablet weights, mg
+mean(w); median(w)          # 499.5  499.5
+sd(w)                       # 3.03
+sd(w) / sqrt(length(w))     # standard error, 0.957
+t.test(w, mu = 500)$conf.int   # 497.33 501.67
+
+stay <- c(2, 3, 3, 4, 4, 5, 5, 6, 7, 21)   # hospital stays, days
+mean(stay); median(stay)    # 6  4.5
+quantile(stay)              # Q1 = 3.25, Q3 = 5.75
+IQR(stay)                   # 2.5
+
+stripchart(w, method = "stack", pch = 19)   # a quick dot plot
+
+100 * sd(w) / mean(w)                        # CV, 0.61 %
+cmax <- c(2.1, 3.4, 2.8, 5.9, 1.7, 4.2, 12.5, 3.1)   # µg/mL
+mean(cmax); median(cmax)                     # 4.46  3.25
+10^mean(log10(cmax))                         # geometric mean, 3.67
+boxplot(cmax, horizontal = TRUE)             # Figure 2A
+boxplot(log10(cmax), horizontal = TRUE)      # Figure 2B
+
+# Figure 4: a simulated batch, then repeated samples of 10 tablets
+set.seed(2026)
+batch <- rnorm(100000, mean = 500, sd = 3)
+mean(sample(batch, 10))                          # 500.42; run again for a different sample
+means <- replicate(1000, mean(sample(batch, 10)))
+sd(means)                                        # 0.93, close to 3 / sqrt(10)</code></pre>
+
+      <h2 id="terms"><span class="n">A</span>Key terms</h2>
+      <p class="sub2">Used again in Parts 2 and 3</p>
+      <dl class="gloss">
+        <div><dt>Variable</dt><dd>Anything recorded about each unit: weight, species, response.</dd></div>
+        <div><dt>Mean, median</dt><dd>Two measures of the centre; the median resists outliers.</dd></div>
+        <div><dt>Standard deviation</dt><dd>Typical distance of a value from the mean.</dd></div>
+        <div><dt>Interquartile range</dt><dd>Width of the middle half of the data, Q3 − Q1.</dd></div>
+        <div><dt>Coefficient of variation</dt><dd>SD as a percentage of the mean; called RSD in analytical work.</dd></div>
+        <div><dt>Geometric mean</dt><dd>The back-transformed mean of logarithms; suits skewed, positive data.</dd></div>
+        <div><dt>Normal distribution</dt><dd>The bell curve; 68–95–99.7% within 1, 2, 3 SD.</dd></div>
+        <div><dt>Conditional probability</dt><dd>\(P(A \mid B)\): chance of A once B is known.</dd></div>
+        <div><dt>Population, sample</dt><dd>The whole group a question is about, and the part of it that is measured.</dd></div>
+        <div><dt>Parameter, statistic</dt><dd>A fixed, unknown population number (\(\mu\)) and its estimate from the sample (\(\bar{x}\)).</dd></div>
+        <div><dt>Selection bias</dt><dd>A sample that differs from the population because of how it was chosen.</dd></div>
+        <div><dt>Standard error</dt><dd>How much a sample mean varies between samples, \(s/\sqrt{n}\).</dd></div>
+        <div><dt>Confidence interval</dt><dd>A range built so that 95% of such ranges contain the true value.</dd></div>
+      </dl>
+
+      <h2 id="sources"><span class="n">B</span>Sources and further reading</h2>
+      <p class="sub2">Where this series comes from</p>
+      <p class="ref">The series follows the arc of Stanford's <a href="https://web.stanford.edu/class/stats60/">STATS 60, Introduction to Statistics</a> (Spring 2026): thinking about data, summaries, probability, then hypothesis tests and experiments. It is rewritten here for pharmacy and biology students, with lab and clinical examples, and extended to ANOVA in Part 3, which that course does not cover. All datasets in the series are invented for teaching and chosen so the arithmetic can be checked by hand.</p>
+      <p class="ref">For a free textbook at the same level, see R. Poldrack, <a href="https://statsthinking21.github.io/statsthinking21-core-site/"><i>Statistical Thinking for the 21st Century</i></a>, the chapters on summarising data and on sampling.</p>
+
+      <h2 id="plan"><span class="n">C</span>Teaching this session</h2>
+      <p class="sub2">A three-hour plan for instructors</p>
+      <p class="cap"><b>Table 5.</b> Suggested timing for Session 1.</p>
+      <div class="tbl"><table>
+        <tr><th>Time</th><th>Content</th><th>Activity</th></tr>
+        <tr><td class="when">0:00–0:30</td><td>Sections 1–3: variability, data types, plotting</td><td>Each student weighs or measures something ten times (coins, pulse, pipetted water); classify the variables in a published paper</td></tr>
+        <tr><td class="when">0:30–1:15</td><td>Sections 4–6: centre, spread, CV, shape</td><td>SD by hand with Table 2; draw a box plot on paper</td></tr>
+        <tr><td class="when">1:15–1:25</td><td colspan="2">Break</td></tr>
+        <tr><td class="when">1:25–2:05</td><td>Section 7: probability and the diagnostic test</td><td>Students guess the PPV first, then build the tree in Figure 3 in pairs</td></tr>
+        <tr><td class="when">2:05–2:45</td><td>Sections 8–9: population, sample, SE, CI</td><td>Run the sampling simulation in R and compare everyone's sample means</td></tr>
+        <tr><td class="when">2:45–3:00</td><td>Recap</td><td>Exit question: "mean ± SD or mean ± SE, and why?"</td></tr>
+      </table></div>
+
+      <nav class="post-nav" aria-label="More posts">
+        <a class="btn g" href="../blog.html">← All posts</a>
+        <a class="next" href="stats-2-experiments-and-tests.html"><span>Part 2</span>Designing experiments and choosing a test</a>
+      </nav>
+    </article>
+  </div>
+</main>
+
+<footer class="wrap site">
+  <span>© 2026 Nguyen Manh Son</span>
+  <span><a href="mailto:research.nguyenmson276@gmail.com">research.nguyenmson276@gmail.com</a></span>
+</footer>
+</body>
+</html>
